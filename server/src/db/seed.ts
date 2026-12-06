@@ -216,7 +216,8 @@ export async function seedDatabase(): Promise<void> {
     const adminRow = await db.queryOne<{ id: number }>('SELECT id FROM users WHERE username = ?', ['admin']);
     const adminId = adminRow!.id;
 
-    if (process.env.NODE_ENV !== 'production') {
+    // Seed sample salesmen/suppliers/products ONLY when explicitly requested (e.g. automated tests)
+    if (process.env.SEED_SAMPLE_DATA === 'true') {
       const salesmanPassword = process.env.SEED_SALESMAN_PASSWORD || 'Salesman@2026';
       const salesmanHash = await bcrypt.hash(salesmanPassword, 10);
 

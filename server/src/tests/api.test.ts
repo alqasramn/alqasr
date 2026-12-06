@@ -15,6 +15,7 @@ let createdSaleId = 0;
 let createdSaleItemId = 0;
 
 beforeAll(async () => {
+  process.env.SEED_SAMPLE_DATA = 'true';
   await execute('SET FOREIGN_KEY_CHECKS = 0');
   const tables = [
     'notification_reads',
