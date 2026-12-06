@@ -1,7 +1,10 @@
 node_modules/
 dist/
+.vercel/
 .env
 *.tsbuildinfo
 server/uploads/*
 !server/uploads/.gitkeep
 *.log
+
+.vercel
