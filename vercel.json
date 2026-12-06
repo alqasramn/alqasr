@@ -1,10 +1,15 @@
 {
-  "installCommand": "npm --prefix client install",
-  "buildCommand": "npm --prefix client run build",
+  "installCommand": "npm install && npm --prefix client install && npm --prefix server install",
+  "buildCommand": "npm --prefix server run build && npm --prefix client run build",
   "outputDirectory": "client/dist",
+  "functions": {
+    "api/[...route].ts": {
+      "maxDuration": 30
+    }
+  },
   "rewrites": [
     {
-      "source": "/(.*)",
+      "source": "/((?!api/).*)",
       "destination": "/index.html"
     }
   ]

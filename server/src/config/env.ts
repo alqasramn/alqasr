@@ -1,4 +1,5 @@
 import dotenv from 'dotenv';
+import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
@@ -43,5 +44,7 @@ export const env = {
   jwtSecret,
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '12h',
   corsOrigin: process.env.CORS_ORIGIN || 'http://localhost:5173',
-  uploadDir: path.resolve(__dirname, '../../', process.env.UPLOAD_DIR || 'uploads'),
+  uploadDir: process.env.VERCEL
+    ? path.join(os.tmpdir(), 'al-qasr-uploads')
+    : path.resolve(__dirname, '../../', process.env.UPLOAD_DIR || 'uploads'),
 };

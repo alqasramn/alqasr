@@ -31,9 +31,25 @@ export function createApp() {
     })
   );
 
+  const configuredOrigins = env.corsOrigin
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  if (process.env.VERCEL_URL) configuredOrigins.push(`https://${process.env.VERCEL_URL}`);
+  if (process.env.VERCEL_BRANCH_URL) configuredOrigins.push(`https://${process.env.VERCEL_BRANCH_URL}`);
+  if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
+    configuredOrigins.push(`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`);
+  }
+
   app.use(
     cors({
-      origin: env.corsOrigin.split(',').map((s) => s.trim()),
+      origin: (origin, callback) => {
+        if (!origin) return callback(null, true);
+        if (configuredOrigins.includes(origin)) return callback(null, true);
+        if (process.env.VERCEL && origin.endsWith('.vercel.app')) return callback(null, true);
+        return callback(null, false);
+      },
       credentials: true,
     })
   );
