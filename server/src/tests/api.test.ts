@@ -404,7 +404,13 @@ describe('AL QASR Stock Updation System Integration Tests', () => {
       .set('Authorization', `Bearer ${adminToken}`);
     expect(checkProd.body.product.is_active).toBe(false);
 
-    // Admin reports, exports, and paginated activity logs
+    // Admin reports, exports, sync stamps, and paginated activity logs
+    const syncBefore = await request(app)
+      .get('/api/sync')
+      .set('Authorization', `Bearer ${staffToken}`);
+    expect(syncBefore.status).toBe(200);
+    expect(syncBefore.body.versions.products).toBeTruthy();
+
     const [damagedRep, csvRep, pdfRep, xlsxRep, actRes] = await Promise.all([
       request(app).get('/api/reports/damaged-missing').set('Authorization', `Bearer ${adminToken}`),
       request(app).get('/api/reports/export?type=movements&format=csv').set('Authorization', `Bearer ${adminToken}`),

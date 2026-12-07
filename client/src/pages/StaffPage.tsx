@@ -4,6 +4,7 @@ import toast from 'react-hot-toast';
 import { EmptyState } from '../components/EmptyState';
 import { Modal } from '../components/Modal';
 import { StatusBadge } from '../components/StatusBadge';
+import { useAutoSync } from '../context/SyncContext';
 import { api, getApiErrorMessage } from '../lib/api';
 import { formatDate, formatDateTime } from '../lib/format';
 import { StaffAccount } from '../types';
@@ -49,21 +50,23 @@ export function StaffPage() {
   const [activityModalOpen, setActivityModalOpen] = useState(false);
   const [activityData, setActivityData] = useState<StaffActivityDetail | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const res = await api.get('/users/staff');
       setStaffList(res.data.staff);
     } catch (err) {
-      toast.error(getApiErrorMessage(err, 'Failed to load staff accounts'));
+      if (!silent) toast.error(getApiErrorMessage(err, 'Failed to load staff accounts'));
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    load();
+    load(false);
   }, [load]);
+
+  useAutoSync(['users', 'movements', 'counts'], () => load(true));
 
   const openCreate = () => {
     setEditing(null);

@@ -10,6 +10,7 @@ import toast from 'react-hot-toast';
 import { EmptyState } from '../components/EmptyState';
 import { StatusBadge } from '../components/StatusBadge';
 import { useAuth } from '../context/AuthContext';
+import { useAutoSync } from '../context/SyncContext';
 import { api, downloadAuthenticatedFile, getApiErrorMessage } from '../lib/api';
 import { formatCurrency } from '../lib/format';
 import { NeededItem } from '../types';
@@ -28,8 +29,8 @@ export function NeededListPage() {
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const res = await api.get('/needed-list', {
         params: { search: search || undefined },
@@ -37,16 +38,18 @@ export function NeededListPage() {
       setItems(res.data.items);
       setSummary(res.data.summary);
     } catch (err) {
-      toast.error(getApiErrorMessage(err, 'Failed to load Needed List'));
+      if (!silent) toast.error(getApiErrorMessage(err, 'Failed to load Needed List'));
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [search]);
 
   useEffect(() => {
-    const t = setTimeout(load, 200);
+    const t = setTimeout(() => load(false), 200);
     return () => clearTimeout(t);
   }, [load]);
+
+  useAutoSync(['products', 'movements', 'counts'], () => load(true));
 
   const handleExport = async (format: 'pdf' | 'xlsx') => {
     try {

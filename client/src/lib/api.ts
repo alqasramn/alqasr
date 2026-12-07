@@ -16,7 +16,18 @@ api.interceptors.request.use((config) => {
 });
 
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    const method = (response.config?.method || 'get').toLowerCase();
+    const url = response.config?.url || '';
+    if (
+      ['post', 'put', 'patch', 'delete'].includes(method) &&
+      !url.includes('/auth/login') &&
+      !url.includes('/auth/logout')
+    ) {
+      window.dispatchEvent(new CustomEvent('al-qasr-mutated', { detail: { url, method } }));
+    }
+    return response;
+  },
   (error) => {
     if (error.response?.status === 401 && !error.config?.url?.includes('/auth/login')) {
       localStorage.removeItem('al_qasr_token');

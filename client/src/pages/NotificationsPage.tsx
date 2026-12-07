@@ -5,6 +5,7 @@ import { EmptyState } from '../components/EmptyState';
 import { Modal } from '../components/Modal';
 import { StatusBadge } from '../components/StatusBadge';
 import { useAuth } from '../context/AuthContext';
+import { useAutoSync } from '../context/SyncContext';
 import { api, getApiErrorMessage } from '../lib/api';
 import { formatDateTime } from '../lib/format';
 import { NotificationItem } from '../types';
@@ -23,23 +24,25 @@ export function NotificationsPage() {
   const [targetRole, setTargetRole] = useState<'ALL' | 'ADMIN' | 'STAFF'>('ALL');
   const [severity, setSeverity] = useState<'INFO' | 'WARNING'>('INFO');
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const res = await api.get('/notifications', {
         params: { unread: onlyUnread ? 'true' : undefined },
       });
       setNotifications(res.data.notifications);
     } catch (err) {
-      toast.error(getApiErrorMessage(err, 'Failed to load notifications'));
+      if (!silent) toast.error(getApiErrorMessage(err, 'Failed to load notifications'));
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [onlyUnread]);
 
   useEffect(() => {
-    load();
+    load(false);
   }, [load]);
+
+  useAutoSync(['notifications'], () => load(true));
 
   const markRead = async (id: number) => {
     try {

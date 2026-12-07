@@ -4,6 +4,7 @@ import toast from 'react-hot-toast';
 import { StatCard } from '../components/StatCard';
 import { StatusBadge } from '../components/StatusBadge';
 import { useAuth } from '../context/AuthContext';
+import { useAutoSync } from '../context/SyncContext';
 import { api, downloadAuthenticatedFile, getApiErrorMessage } from '../lib/api';
 import { formatCurrency, formatDate, formatDateTime } from '../lib/format';
 import { NeededItem, Product, StaffAccount } from '../types';
@@ -89,8 +90,8 @@ export function ReportsPage() {
       .catch(() => {});
   }, []);
 
-  const loadTab = useCallback(async () => {
-    setLoading(true);
+  const loadTab = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const movParams = {
         fromDate: fromDate || undefined,
@@ -117,15 +118,17 @@ export function ReportsPage() {
         setDailyCountsData(res.data.items);
       }
     } catch (err) {
-      toast.error(getApiErrorMessage(err, 'Failed to load report'));
+      if (!silent) toast.error(getApiErrorMessage(err, 'Failed to load report'));
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [tab, fromDate, toDate, productId, userId, countDate]);
 
   useEffect(() => {
-    loadTab();
+    loadTab(false);
   }, [loadTab]);
+
+  useAutoSync(['products', 'movements', 'counts'], () => loadTab(true));
 
   const handleExport = async (format: 'csv' | 'xlsx' | 'pdf') => {
     try {

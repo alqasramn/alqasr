@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { Layout } from './components/Layout';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { SyncProvider } from './context/SyncContext';
 import { ActivityLogsPage } from './pages/ActivityLogsPage';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
 import { DailyCountPage } from './pages/DailyCountPage';
@@ -59,7 +60,8 @@ function PublicOnlyRoute({ children }: { children: React.ReactNode }) {
 export function App() {
   return (
     <AuthProvider>
-      <BrowserRouter>
+      <SyncProvider>
+        <BrowserRouter>
         <Toaster
           position="top-right"
           toastOptions={{
@@ -132,6 +134,7 @@ export function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>
+      </SyncProvider>
     </AuthProvider>
   );
 }

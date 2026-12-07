@@ -16,6 +16,7 @@ import productRoutes from './routes/productRoutes.js';
 import reportRoutes from './routes/reportRoutes.js';
 import settingsRoutes from './routes/settingsRoutes.js';
 import stockRoutes from './routes/stockRoutes.js';
+import syncRoutes from './routes/syncRoutes.js';
 import userRoutes from './routes/userRoutes.js';
 import { AppError } from './utils/errors.js';
 
@@ -96,6 +97,7 @@ export function createApp() {
   app.use('/api/notifications', notificationRoutes);
   app.use('/api/activity', activityRoutes);
   app.use('/api/settings', settingsRoutes);
+  app.use('/api/sync', syncRoutes);
 
   app.use((_req, _res, next) => {
     next(new AppError(404, 'API endpoint not found', 'NOT_FOUND'));

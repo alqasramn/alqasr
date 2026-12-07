@@ -21,7 +21,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { api } from '../lib/api';
+import { useSync } from '../context/SyncContext';
 
 interface NavItem {
   to: string;
@@ -57,9 +57,9 @@ const STAFF_NAV: NavItem[] = [
 
 export function Layout() {
   const { user, shopSettings, logout } = useAuth();
+  const { unreadCount } = useSync();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [unreadCount, setUnreadCount] = useState(0);
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -67,24 +67,6 @@ export function Layout() {
 
   useEffect(() => {
     setMobileOpen(false);
-  }, [location.pathname]);
-
-  useEffect(() => {
-    let active = true;
-    const fetchUnread = async () => {
-      try {
-        const res = await api.get('/notifications?unread=true');
-        if (active) setUnreadCount(res.data.unreadCount || 0);
-      } catch {
-        // silent
-      }
-    };
-    fetchUnread();
-    const timer = setInterval(fetchUnread, 30000);
-    return () => {
-      active = false;
-      clearInterval(timer);
-    };
   }, [location.pathname]);
 
   const handleLogout = async () => {
@@ -285,6 +267,14 @@ export function Layout() {
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <span
+              title="All pages sync automatically in the background"
+              className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-[#16A34A] border border-emerald-200 text-[11px] font-semibold"
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-[#16A34A] animate-pulse" />
+              Live Sync
+            </span>
+
             <Link
               to="/stock-update"
               className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-semibold shadow-xs transition-colors"

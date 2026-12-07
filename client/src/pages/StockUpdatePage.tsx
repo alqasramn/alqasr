@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { StatusBadge } from '../components/StatusBadge';
+import { useAutoSync } from '../context/SyncContext';
 import { api, getApiErrorMessage } from '../lib/api';
 import { Product } from '../types';
 
@@ -56,21 +57,32 @@ export function StockUpdatePage() {
   // Bulk mode lines
   const [bulkLines, setBulkLines] = useState<BulkDraftLine[]>([]);
 
-  const loadProducts = useCallback(async () => {
-    setLoading(true);
+  const loadProducts = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const res = await api.get('/products', { params: { sortBy: 'name', sortOrder: 'asc' } });
-      setProducts(res.data.products);
+      const freshList = res.data.products as Product[];
+      setProducts(freshList);
+      const freshMap = new Map(freshList.map((p) => [p.id, p]));
+      setSelectedProduct((prev) => (prev ? freshMap.get(prev.id) || null : null));
+      setBulkLines((prev) =>
+        prev.map((line) => ({
+          ...line,
+          product: freshMap.get(line.product.id) || line.product,
+        }))
+      );
     } catch (err) {
-      toast.error(getApiErrorMessage(err, 'Failed to load products'));
+      if (!silent) toast.error(getApiErrorMessage(err, 'Failed to load products'));
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
     loadProducts();
   }, [loadProducts]);
+
+  useAutoSync(['products', 'movements', 'counts'], () => loadProducts(true));
 
   const matchingProducts = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();

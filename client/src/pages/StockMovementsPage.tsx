@@ -4,6 +4,7 @@ import toast from 'react-hot-toast';
 import { EmptyState } from '../components/EmptyState';
 import { StatusBadge } from '../components/StatusBadge';
 import { useAuth } from '../context/AuthContext';
+import { useAutoSync } from '../context/SyncContext';
 import { api, getApiErrorMessage } from '../lib/api';
 import { formatDateTime } from '../lib/format';
 import { Product, StaffAccount, StockMovement } from '../types';
@@ -23,7 +24,7 @@ export function StockMovementsPage() {
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
 
-  useEffect(() => {
+  const loadLookups = useCallback(() => {
     api
       .get('/products', { params: { includeInactive: isAdmin ? 'true' : undefined } })
       .then((res) => setProducts(res.data.products))
@@ -37,8 +38,14 @@ export function StockMovementsPage() {
     }
   }, [isAdmin]);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  useEffect(() => {
+    loadLookups();
+  }, [loadLookups]);
+
+  useAutoSync(['products', 'users'], loadLookups);
+
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const res = await api.get('/stock/movements', {
         params: {
@@ -51,15 +58,17 @@ export function StockMovementsPage() {
       });
       setMovements(res.data.movements);
     } catch (err) {
-      toast.error(getApiErrorMessage(err, 'Failed to load stock movements'));
+      if (!silent) toast.error(getApiErrorMessage(err, 'Failed to load stock movements'));
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [productId, movementType, isAdmin, userId, fromDate, toDate]);
 
   useEffect(() => {
-    load();
+    load(false);
   }, [load]);
+
+  useAutoSync(['movements', 'counts'], () => load(true));
 
   const badgeVariant = (type: StockMovement['movement_type']) => {
     if (type === 'STOCK_IN') return 'success';

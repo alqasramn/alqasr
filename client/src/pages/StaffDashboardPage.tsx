@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -13,6 +13,7 @@ import toast from 'react-hot-toast';
 import { StatCard } from '../components/StatCard';
 import { StatusBadge } from '../components/StatusBadge';
 import { useAuth } from '../context/AuthContext';
+import { useAutoSync } from '../context/SyncContext';
 import { api, getApiErrorMessage } from '../lib/api';
 import { formatDateTime } from '../lib/format';
 
@@ -52,23 +53,23 @@ export function StaffDashboardPage() {
   const [data, setData] = useState<StaffDashboardData | null>(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    let active = true;
-    const load = async () => {
-      try {
-        const res = await api.get('/dashboard/staff');
-        if (active) setData(res.data);
-      } catch (err) {
-        toast.error(getApiErrorMessage(err, 'Failed to load dashboard'));
-      } finally {
-        if (active) setLoading(false);
-      }
-    };
-    load();
-    return () => {
-      active = false;
-    };
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
+    try {
+      const res = await api.get('/dashboard/staff');
+      setData(res.data);
+    } catch (err) {
+      if (!silent) toast.error(getApiErrorMessage(err, 'Failed to load dashboard'));
+    } finally {
+      if (!silent) setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  useAutoSync(['products', 'movements', 'counts', 'notifications'], () => load(true));
 
   if (loading) {
     return (

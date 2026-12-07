@@ -15,6 +15,7 @@ import { EmptyState } from '../components/EmptyState';
 import { Modal } from '../components/Modal';
 import { StatusBadge } from '../components/StatusBadge';
 import { useAuth } from '../context/AuthContext';
+import { useAutoSync } from '../context/SyncContext';
 import { api, getApiErrorMessage } from '../lib/api';
 import { formatCurrency, getImageSrc } from '../lib/format';
 import { Product } from '../types';
@@ -52,8 +53,8 @@ export function ProductsPage() {
   const [requiredStock, setRequiredStock] = useState('25');
   const [imageFile, setImageFile] = useState<File | null>(null);
 
-  const loadProducts = useCallback(async () => {
-    setLoading(true);
+  const loadProducts = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const res = await api.get('/products', {
         params: {
@@ -66,16 +67,18 @@ export function ProductsPage() {
       });
       setProducts(res.data.products);
     } catch (err) {
-      toast.error(getApiErrorMessage(err, 'Failed to load products'));
+      if (!silent) toast.error(getApiErrorMessage(err, 'Failed to load products'));
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [search, stockStatus, sortBy, sortOrder, isAdmin, includeInactive]);
 
   useEffect(() => {
-    const t = setTimeout(loadProducts, 200);
+    const t = setTimeout(() => loadProducts(false), 200);
     return () => clearTimeout(t);
   }, [loadProducts]);
+
+  useAutoSync(['products', 'movements', 'counts'], () => loadProducts(true));
 
   const openAddModal = () => {
     setEditingProduct(null);

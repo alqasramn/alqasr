@@ -12,6 +12,7 @@ import { EmptyState } from '../components/EmptyState';
 import { Modal } from '../components/Modal';
 import { StatusBadge } from '../components/StatusBadge';
 import { useAuth } from '../context/AuthContext';
+import { useAutoSync } from '../context/SyncContext';
 import { api, getApiErrorMessage } from '../lib/api';
 import { formatDate, formatDateTime } from '../lib/format';
 import { DailyCountItem, DailyCountSummary } from '../types';
@@ -38,37 +39,60 @@ export function DailyCountPage() {
     Array<DailyCountItem & { product_name: string; unit: string }>
   >([]);
 
-  const loadToday = useCallback(async () => {
-    setLoading(true);
+  const loadToday = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const res = await api.get('/daily-counts/today');
       setCountDate(res.data.countDate);
       setTodayCount(res.data.count);
-      setItems(res.data.items);
       setCanEdit(Boolean(res.data.canEdit));
+      const serverItems = res.data.items as DailyCountItem[];
+      if (!silent || res.data.count?.status === 'SUBMITTED') {
+        setItems(serverItems);
+      } else {
+        setItems((prev) => {
+          const localMap = new Map(prev.map((p) => [p.product_id, p.counted_quantity]));
+          return serverItems.map((si) => {
+            const localCounted = localMap.has(si.product_id)
+              ? localMap.get(si.product_id)!
+              : si.counted_quantity;
+            const counted = localCounted !== undefined ? localCounted : si.counted_quantity;
+            return {
+              ...si,
+              counted_quantity: counted,
+              difference: counted !== null ? counted - si.system_quantity : 0,
+            };
+          });
+        });
+      }
     } catch (err) {
-      toast.error(getApiErrorMessage(err, 'Failed to load daily count'));
+      if (!silent) toast.error(getApiErrorMessage(err, 'Failed to load daily count'));
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
 
-  const loadHistory = useCallback(async () => {
-    setLoading(true);
+  const loadHistory = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const res = await api.get('/daily-counts');
       setHistory(res.data.counts);
     } catch (err) {
-      toast.error(getApiErrorMessage(err, 'Failed to load count history'));
+      if (!silent) toast.error(getApiErrorMessage(err, 'Failed to load count history'));
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    if (tab === 'today') loadToday();
-    else loadHistory();
+    if (tab === 'today') loadToday(false);
+    else loadHistory(false);
   }, [tab, loadToday, loadHistory]);
+
+  useAutoSync(['counts', 'products', 'movements'], () => {
+    if (tab === 'today') loadToday(true);
+    else loadHistory(true);
+  });
 
   const handleQtyChange = (productId: number, raw: string) => {
     const val = raw === '' ? null : Math.max(0, Math.floor(Number(raw)));

@@ -3,6 +3,7 @@ import { Activity, ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { EmptyState } from '../components/EmptyState';
 import { StatusBadge } from '../components/StatusBadge';
+import { useAutoSync } from '../context/SyncContext';
 import { api, getApiErrorMessage } from '../lib/api';
 import { formatDateTime } from '../lib/format';
 import { ActivityLog } from '../types';
@@ -18,8 +19,8 @@ export function ActivityLogsPage() {
   const [totalPages, setTotalPages] = useState(1);
   const [total, setTotal] = useState(0);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const res = await api.get('/activity', {
         params: {
@@ -35,16 +36,18 @@ export function ActivityLogsPage() {
       setTotalPages(res.data.totalPages || 1);
       setTotal(res.data.total || 0);
     } catch (err) {
-      toast.error(getApiErrorMessage(err, 'Failed to load activity logs'));
+      if (!silent) toast.error(getApiErrorMessage(err, 'Failed to load activity logs'));
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [search, actionType, fromDate, toDate, page]);
 
   useEffect(() => {
-    const t = setTimeout(load, 200);
+    const t = setTimeout(() => load(false), 200);
     return () => clearTimeout(t);
   }, [load]);
+
+  useAutoSync(['activity'], () => load(true));
 
   return (
     <div className="space-y-5">
