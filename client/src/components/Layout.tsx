@@ -9,6 +9,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
+  Download,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -22,6 +23,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useSync } from '../context/SyncContext';
+import { usePwaInstall } from '../lib/pwaInstall';
 
 interface NavItem {
   to: string;
@@ -58,8 +60,10 @@ const STAFF_NAV: NavItem[] = [
 export function Layout() {
   const { user, shopSettings, logout } = useAuth();
   const { unreadCount } = useSync();
+  const { canInstall, isInstalled, isIos, promptInstall } = usePwaInstall();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [iosHintDismissed, setIosHintDismissed] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -267,6 +271,18 @@ export function Layout() {
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            {canInstall && !isInstalled && (
+              <button
+                type="button"
+                onClick={() => void promptInstall()}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#172554] hover:bg-blue-900 text-white text-xs font-semibold shadow-xs transition-colors"
+                title="Install AL QASR Stock app"
+              >
+                <Download className="w-3.5 h-3.5 shrink-0" />
+                <span>Install app</span>
+              </button>
+            )}
+
             <span
               title="All pages sync automatically in the background"
               className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-[#16A34A] border border-emerald-200 text-[11px] font-semibold"
@@ -312,6 +328,22 @@ export function Layout() {
             </div>
           </div>
         </header>
+
+        {!isInstalled && isIos && !iosHintDismissed && (
+          <div className="no-print bg-blue-50 border-b border-blue-200 px-3 sm:px-6 py-1.5 flex items-center justify-between gap-2 text-xs text-[#172554]">
+            <p className="truncate font-medium">
+              iPhone: tap <strong>Share</strong>, then <strong>Add to Home Screen</strong>.
+            </p>
+            <button
+              type="button"
+              onClick={() => setIosHintDismissed(true)}
+              aria-label="Dismiss install hint"
+              className="p-0.5 rounded hover:bg-blue-100 text-slate-500 shrink-0"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
 
         <main className="flex-1 p-3 sm:p-5 lg:p-6 max-w-[1600px] w-full mx-auto">
           <Outlet />
