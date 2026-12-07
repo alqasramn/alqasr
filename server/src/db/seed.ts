@@ -77,89 +77,91 @@ export async function seedDatabase(): Promise<void> {
     const adminRow = await db.queryOne<{ id: number }>('SELECT id FROM users WHERE username = ?', ['admin']);
     const adminId = adminRow!.id;
 
-    const staffPassword = process.env.SEED_STAFF_PASSWORD || 'Staff@2026';
-    const staffHash = await bcrypt.hash(staffPassword, 10);
-    await db.execute(
-      `INSERT IGNORE INTO users (role_id, name, username, email, phone, password_hash, is_active)
-       VALUES (?, ?, ?, ?, ?, ?, 1)`,
-      [roleMap.get('STAFF'), 'Tariq Ahmed', 'staff1', 'tariq@alqasr.local', '+91 98765 00002', staffHash]
-    );
+    // Sample staff, 25 stationery products, and sample movements are opt-in (for dev demos / tests)
+    if (process.env.SEED_SAMPLE_DATA === 'true') {
+      const staffPassword = process.env.SEED_STAFF_PASSWORD || 'Staff@2026';
+      const staffHash = await bcrypt.hash(staffPassword, 10);
+      await db.execute(
+        `INSERT IGNORE INTO users (role_id, name, username, email, phone, password_hash, is_active)
+         VALUES (?, ?, ?, ?, ?, ?, 1)`,
+        [roleMap.get('STAFF'), 'Tariq Ahmed', 'staff1', 'tariq@alqasr.local', '+91 98765 00002', staffHash]
+      );
 
-    const staffRow = await db.queryOne<{ id: number }>('SELECT id FROM users WHERE username = ?', ['staff1']);
-    const staffId = staffRow!.id;
+      const staffRow = await db.queryOne<{ id: number }>('SELECT id FROM users WHERE username = ?', ['staff1']);
+      const staffId = staffRow!.id;
 
-    const prodCount = await db.queryOne<{ cnt: number }>('SELECT COUNT(*) AS cnt FROM products');
-    if (Number(prodCount?.cnt || 0) === 0) {
-      const seededIds: Array<{ id: number; name: string; unit: string; stock: number }> = [];
+      const prodCount = await db.queryOne<{ cnt: number }>('SELECT COUNT(*) AS cnt FROM products');
+      if (Number(prodCount?.cnt || 0) === 0) {
+        const seededIds: Array<{ id: number; name: string; unit: string; stock: number }> = [];
 
-      for (const p of SAMPLE_PRODUCTS) {
-        const res = await db.execute(
-          `INSERT INTO products (
-            name, unit, selling_price, stock_quantity, min_stock_alert, required_stock, is_active, created_by
-          ) VALUES (?, ?, ?, ?, ?, ?, 1, ?)`,
-          [p.name, p.unit, p.sellingPrice, p.stock, p.min, p.req, adminId]
-        );
-        const productId = res.insertId;
-        seededIds.push({ id: productId, name: p.name, unit: p.unit, stock: p.stock });
-
-        if (p.stock === 0) {
-          await db.execute(
-            `INSERT INTO notifications (
-              type, title, message, severity, product_id, entity_type, entity_id, target_role, created_by
-            ) VALUES ('OUT_OF_STOCK', ?, ?, 'CRITICAL', ?, 'PRODUCT', ?, 'ALL', ?)`,
-            [
-              `Out of stock: ${p.name}`,
-              `${p.name} has 0 ${p.unit} remaining in stock (target: ${p.req}).`,
-              productId,
-              String(productId),
-              adminId,
-            ]
+        for (const p of SAMPLE_PRODUCTS) {
+          const res = await db.execute(
+            `INSERT INTO products (
+              name, unit, selling_price, stock_quantity, min_stock_alert, required_stock, is_active, created_by
+            ) VALUES (?, ?, ?, ?, ?, ?, 1, ?)`,
+            [p.name, p.unit, p.sellingPrice, p.stock, p.min, p.req, adminId]
           );
-        } else if (p.stock <= p.min) {
+          const productId = res.insertId;
+          seededIds.push({ id: productId, name: p.name, unit: p.unit, stock: p.stock });
+
+          if (p.stock === 0) {
+            await db.execute(
+              `INSERT INTO notifications (
+                type, title, message, severity, product_id, entity_type, entity_id, target_role, created_by
+              ) VALUES ('OUT_OF_STOCK', ?, ?, 'CRITICAL', ?, 'PRODUCT', ?, 'ALL', ?)`,
+              [
+                `Out of stock: ${p.name}`,
+                `${p.name} has 0 ${p.unit} remaining in stock (target: ${p.req}).`,
+                productId,
+                String(productId),
+                adminId,
+              ]
+            );
+          } else if (p.stock <= p.min) {
+            await db.execute(
+              `INSERT INTO notifications (
+                type, title, message, severity, product_id, entity_type, entity_id, target_role, created_by
+              ) VALUES ('LOW_STOCK', ?, ?, 'WARNING', ?, 'PRODUCT', ?, 'ALL', ?)`,
+              [
+                `Low stock alert: ${p.name}`,
+                `${p.name} is down to ${p.stock} ${p.unit} (minimum: ${p.min}, target: ${p.req}).`,
+                productId,
+                String(productId),
+                adminId,
+              ]
+            );
+          }
+        }
+
+        if (seededIds.length >= 3) {
+          const first = seededIds[0];
+          const second = seededIds[1];
+          const lowItem = seededIds[15];
+
           await db.execute(
-            `INSERT INTO notifications (
-              type, title, message, severity, product_id, entity_type, entity_id, target_role, created_by
-            ) VALUES ('LOW_STOCK', ?, ?, 'WARNING', ?, 'PRODUCT', ?, 'ALL', ?)`,
+            `INSERT INTO stock_movements (
+              product_id, previous_quantity, quantity_changed, new_quantity,
+              movement_type, reason, supplier_name, notes, user_id, user_role
+            ) VALUES
+            (?, ?, 40, ?, 'STOCK_IN', 'Stock received', 'National Paper Mart', 'Morning restock delivery', ?, 'ADMIN'),
+            (?, ?, -5, ?, 'STOCK_OUT', 'Stock issued', NULL, 'Bulk counter dispatch', ?, 'STAFF'),
+            (?, ?, -2, ?, 'ADJUSTMENT', 'Damaged items', NULL, 'Water-damaged cover boxes', ?, 'STAFF')`,
             [
-              `Low stock alert: ${p.name}`,
-              `${p.name} is down to ${p.stock} ${p.unit} (minimum: ${p.min}, target: ${p.req}).`,
-              productId,
-              String(productId),
+              first.id,
+              Math.max(0, first.stock - 40),
+              first.stock,
               adminId,
+              second.id,
+              second.stock + 5,
+              second.stock,
+              staffId,
+              lowItem.id,
+              lowItem.stock + 2,
+              lowItem.stock,
+              staffId,
             ]
           );
         }
-      }
-
-      // Add a few realistic sample stock movements without creating fake current stock mismatches
-      if (seededIds.length >= 3) {
-        const first = seededIds[0];
-        const second = seededIds[1];
-        const lowItem = seededIds[15];
-
-        await db.execute(
-          `INSERT INTO stock_movements (
-            product_id, previous_quantity, quantity_changed, new_quantity,
-            movement_type, reason, supplier_name, notes, user_id, user_role
-          ) VALUES
-          (?, ?, 40, ?, 'STOCK_IN', 'Stock received', 'National Paper Mart', 'Morning restock delivery', ?, 'ADMIN'),
-          (?, ?, -5, ?, 'STOCK_OUT', 'Stock issued', NULL, 'Bulk counter dispatch', ?, 'STAFF'),
-          (?, ?, -2, ?, 'ADJUSTMENT', 'Damaged items', NULL, 'Water-damaged cover boxes', ?, 'STAFF')`,
-          [
-            first.id,
-            Math.max(0, first.stock - 40),
-            first.stock,
-            adminId,
-            second.id,
-            second.stock + 5,
-            second.stock,
-            staffId,
-            lowItem.id,
-            lowItem.stock + 2,
-            lowItem.stock,
-            staffId,
-          ]
-        );
       }
     }
   });
