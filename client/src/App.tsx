@@ -6,7 +6,6 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { SyncProvider } from './context/SyncContext';
 import { ActivityLogsPage } from './pages/ActivityLogsPage';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
-import { DailyCountPage } from './pages/DailyCountPage';
 import { LoginPage } from './pages/LoginPage';
 import { NeededListPage } from './pages/NeededListPage';
 import { NotificationsPage } from './pages/NotificationsPage';
@@ -90,7 +89,6 @@ export function App() {
             <Route index element={<DashboardRouter />} />
             <Route path="products" element={<ProductsPage />} />
             <Route path="stock-update" element={<StockUpdatePage />} />
-            <Route path="daily-count" element={<DailyCountPage />} />
             <Route path="needed-list" element={<NeededListPage />} />
             <Route path="stock-movements" element={<StockMovementsPage />} />
             <Route path="notifications" element={<NotificationsPage />} />

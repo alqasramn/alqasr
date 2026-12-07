@@ -6,7 +6,7 @@ import { Modal } from '../components/Modal';
 import { StatusBadge } from '../components/StatusBadge';
 import { useAutoSync } from '../context/SyncContext';
 import { api, getApiErrorMessage } from '../lib/api';
-import { formatDate, formatDateTime } from '../lib/format';
+import { formatDateTime } from '../lib/format';
 import { StaffAccount } from '../types';
 
 interface StaffActivityDetail {
@@ -21,12 +21,6 @@ interface StaffActivityDetail {
     movement_type: string;
     reason: string;
     created_at: string;
-  }>;
-  recentCounts: Array<{
-    id: number;
-    count_date: string;
-    status: string;
-    submitted_at: string | null;
   }>;
 }
 
@@ -174,7 +168,7 @@ export function StaffPage() {
         <div>
           <h2 className="text-xl font-bold text-[#172554]">Staff Accounts &amp; Activity</h2>
           <p className="text-xs sm:text-sm text-slate-500">
-            Create staff credentials, manage access, and inspect stock updates &amp; daily counts done.
+            Create staff credentials, manage access, and inspect stock update activity.
           </p>
         </div>
         <button
@@ -195,7 +189,7 @@ export function StaffPage() {
         <EmptyState
           icon={Users}
           title="No staff accounts yet"
-          description="Create a staff account so team members can record stock updates and daily counts."
+          description="Create a staff account so team members can record stock updates."
         />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -223,7 +217,7 @@ export function StaffPage() {
                   </p>
                 )}
 
-                <div className="grid grid-cols-3 gap-2 mt-4 bg-slate-50 rounded-xl p-3 border border-slate-100 text-center">
+                <div className="grid grid-cols-2 gap-2 mt-4 bg-slate-50 rounded-xl p-3 border border-slate-100 text-center">
                   <div>
                     <p className="text-[11px] text-slate-500">Updates</p>
                     <p className="text-xs font-bold text-[#172554]">{s.stock_updates_count}</p>
@@ -231,10 +225,6 @@ export function StaffPage() {
                   <div>
                     <p className="text-[11px] text-slate-500">Today</p>
                     <p className="text-xs font-bold text-slate-900">{s.today_updates_count}</p>
-                  </div>
-                  <div>
-                    <p className="text-[11px] text-slate-500">Counts Done</p>
-                    <p className="text-xs font-bold text-[#16A34A]">{s.daily_counts_done}</p>
                   </div>
                 </div>
                 <p className="text-[11px] text-slate-400 mt-2">
@@ -426,8 +416,7 @@ export function StaffPage() {
       >
         {activityData && (
           <div className="space-y-5">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="border border-slate-200 rounded-xl p-4">
+            <div className="border border-slate-200 rounded-xl p-4">
                 <h4 className="text-sm font-bold text-[#172554] mb-3">Recent Stock Movements</h4>
                 {activityData.recentMovements.length === 0 ? (
                   <p className="text-xs text-slate-500">No stock updates recorded.</p>
@@ -453,25 +442,6 @@ export function StaffPage() {
                   </div>
                 )}
               </div>
-
-              <div className="border border-slate-200 rounded-xl p-4">
-                <h4 className="text-sm font-bold text-[#172554] mb-3">Daily Counts Done</h4>
-                {activityData.recentCounts.length === 0 ? (
-                  <p className="text-xs text-slate-500">No daily counts recorded.</p>
-                ) : (
-                  <div className="space-y-2 max-h-60 overflow-y-auto">
-                    {activityData.recentCounts.map((c) => (
-                      <div key={c.id} className="flex justify-between items-center text-xs border-b border-slate-100 pb-1.5">
-                        <span className="font-semibold text-slate-900">{formatDate(c.count_date)}</span>
-                        <StatusBadge variant={c.status === 'SUBMITTED' ? 'success' : 'warning'}>
-                          {c.status}
-                        </StatusBadge>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
           </div>
         )}
       </Modal>

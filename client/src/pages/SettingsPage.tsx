@@ -15,7 +15,6 @@ export function SettingsPage() {
   const [defaultMinStock, setDefaultMinStock] = useState('10');
   const [currencySymbol, setCurrencySymbol] = useState('₹');
   const [unitsText, setUnitsText] = useState('pcs, box, pack, dozen, ream, set, roll');
-  const [dailyCountReminderTime, setDailyCountReminderTime] = useState('18:00');
 
   useEffect(() => {
     const load = async () => {
@@ -31,7 +30,6 @@ export function SettingsPage() {
           if (Array.isArray(s.units_list)) {
             setUnitsText(s.units_list.join(', '));
           }
-          setDailyCountReminderTime(s.daily_count_reminder_time || '18:00');
         }
       } catch (err) {
         toast.error(getApiErrorMessage(err, 'Failed to load settings'));
@@ -62,7 +60,6 @@ export function SettingsPage() {
         defaultMinStock: Number(defaultMinStock),
         currencySymbol,
         unitsList,
-        dailyCountReminderTime,
       });
       setShopSettings(res.data.settings);
       toast.success('Shop settings saved');
@@ -99,7 +96,7 @@ export function SettingsPage() {
         <div>
           <h2 className="text-xl font-bold text-[#172554]">Shop Settings &amp; Backups</h2>
           <p className="text-xs sm:text-sm text-slate-500">
-            Configure shop details, stock units, daily count reminder time, and download full JSON backups.
+            Configure shop details, stock units, and download full JSON backups.
           </p>
         </div>
 
@@ -177,19 +174,6 @@ export function SettingsPage() {
               required
               value={currencySymbol}
               onChange={(e) => setCurrencySymbol(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Daily Count Reminder Time *
-            </label>
-            <input
-              type="time"
-              required
-              value={dailyCountReminderTime}
-              onChange={(e) => setDailyCountReminderTime(e.target.value)}
               className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
             />
           </div>

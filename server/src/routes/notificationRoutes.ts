@@ -4,7 +4,6 @@ import { execute, query, queryOne } from '../db/pool.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { validateBody } from '../middleware/validate.js';
 import { logActivity } from '../services/auditService.js';
-import { checkAndCreateDailyCountReminder } from '../services/dailyCountReminderService.js';
 import { AppError, asyncHandler } from '../utils/errors.js';
 
 const router = Router();
@@ -20,8 +19,6 @@ router.get(
   '/',
   requireAuth,
   asyncHandler(async (req, res) => {
-    await checkAndCreateDailyCountReminder();
-
     const role = req.user!.role;
     const userId = req.user!.id;
     const onlyUnread = req.query.unread === 'true';

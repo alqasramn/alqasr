@@ -8,7 +8,6 @@ import {
   ArrowUpCircle,
   ArrowUpRight,
   Boxes,
-  ClipboardCheck,
   Package,
   PackageX,
   ShoppingCart,
@@ -39,12 +38,6 @@ interface AdminDashboardData {
     todayAdjustCount: number;
     neededItemsCount: number;
     neededEstimatedCost: number;
-    todayCountStatus: 'DONE' | 'PENDING';
-    todayCountDetail?: {
-      status: string;
-      counted_by_name: string;
-      submitted_at?: string | null;
-    } | null;
   };
   neededPreview: NeededItem[];
   recentStockMovements: Array<{
@@ -93,12 +86,12 @@ export function AdminDashboardPage() {
     load();
   }, [load]);
 
-  useAutoSync(['products', 'movements', 'counts', 'activity', 'settings'], () => load(true));
+  useAutoSync(['products', 'movements', 'activity', 'settings'], () => load(true));
 
   if (loading) {
     return (
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 animate-pulse">
-        {Array.from({ length: 8 }).map((_, idx) => (
+        {Array.from({ length: 7 }).map((_, idx) => (
           <div key={idx} className="h-28 bg-white rounded-xl border border-slate-200" />
         ))}
       </div>
@@ -144,17 +137,17 @@ export function AdminDashboardPage() {
           onClick={() => navigate('/reports')}
         />
         <StatCard
-          title="Today's Daily Count"
-          value={summary.todayCountStatus === 'DONE' ? 'Done' : 'Pending'}
-          subtitle={
-            summary.todayCountDetail
-              ? `${summary.todayCountDetail.status} by ${summary.todayCountDetail.counted_by_name}`
-              : 'Not started yet today'
-          }
-          icon={ClipboardCheck}
-          tone={summary.todayCountStatus === 'DONE' ? 'green' : 'amber'}
-          onClick={() => navigate('/daily-count')}
+          title="Today's Stock Updates"
+          value={`+${summary.todayInUnits} / -${summary.todayOutUnits}`}
+          subtitle={`In: ${summary.todayInCount} · Out: ${summary.todayOutCount} · Adj: ${summary.todayAdjustCount}`}
+          icon={SlidersHorizontal}
+          tone="slate"
+          onClick={() => navigate('/stock-movements')}
         />
+      </div>
+
+      {/* Alert & Replenishment Summary */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
         <StatCard
           title="Low-Stock Items"
           value={summary.lowStockCount}
@@ -178,14 +171,6 @@ export function AdminDashboardPage() {
           icon={ShoppingCart}
           tone="blue"
           onClick={() => navigate('/needed-list')}
-        />
-        <StatCard
-          title="Today's Stock Updates"
-          value={`+${summary.todayInUnits} / -${summary.todayOutUnits}`}
-          subtitle={`In: ${summary.todayInCount} · Out: ${summary.todayOutCount} · Adj: ${summary.todayAdjustCount}`}
-          icon={SlidersHorizontal}
-          tone="slate"
-          onClick={() => navigate('/stock-movements')}
         />
       </div>
 

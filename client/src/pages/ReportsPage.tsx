@@ -6,10 +6,10 @@ import { StatusBadge } from '../components/StatusBadge';
 import { useAuth } from '../context/AuthContext';
 import { useAutoSync } from '../context/SyncContext';
 import { api, downloadAuthenticatedFile, getApiErrorMessage } from '../lib/api';
-import { formatCurrency, formatDate, formatDateTime } from '../lib/format';
+import { formatCurrency, formatDateTime } from '../lib/format';
 import { NeededItem, Product, StaffAccount } from '../types';
 
-type ReportTab = 'stock-status' | 'needed' | 'movements' | 'damaged-missing' | 'daily-counts';
+type ReportTab = 'stock-status' | 'needed' | 'movements' | 'damaged-missing';
 
 export function ReportsPage() {
   const { user, shopSettings } = useAuth();
@@ -20,7 +20,6 @@ export function ReportsPage() {
   const [toDate, setToDate] = useState('');
   const [productId, setProductId] = useState('');
   const [userId, setUserId] = useState('');
-  const [countDate, setCountDate] = useState('');
   const [loading, setLoading] = useState(true);
 
   const [products, setProducts] = useState<Product[]>([]);
@@ -66,19 +65,6 @@ export function ReportsPage() {
     }>
   >([]);
 
-  const [dailyCountsData, setDailyCountsData] = useState<
-    Array<{
-      count_date: string;
-      status: string;
-      counted_by_name: string;
-      product_name: string;
-      unit: string;
-      system_quantity: number;
-      counted_quantity: number | null;
-      difference: number;
-    }>
-  >([]);
-
   useEffect(() => {
     api
       .get('/products', { params: { includeInactive: 'true' } })
@@ -108,27 +94,22 @@ export function ReportsPage() {
       } else if (tab === 'movements') {
         const res = await api.get('/reports/movements', { params: movParams });
         setMovementsData(res.data.movements);
-      } else if (tab === 'damaged-missing') {
+      } else {
         const res = await api.get('/reports/damaged-missing', { params: movParams });
         setDamagedData(res.data.items);
-      } else {
-        const res = await api.get('/reports/daily-counts', {
-          params: { countDate: countDate || undefined },
-        });
-        setDailyCountsData(res.data.items);
       }
     } catch (err) {
       if (!silent) toast.error(getApiErrorMessage(err, 'Failed to load report'));
     } finally {
       if (!silent) setLoading(false);
     }
-  }, [tab, fromDate, toDate, productId, userId, countDate]);
+  }, [tab, fromDate, toDate, productId, userId]);
 
   useEffect(() => {
     loadTab(false);
   }, [loadTab]);
 
-  useAutoSync(['products', 'movements', 'counts'], () => loadTab(true));
+  useAutoSync(['products', 'movements'], () => loadTab(true));
 
   const handleExport = async (format: 'csv' | 'xlsx' | 'pdf') => {
     try {
@@ -137,7 +118,6 @@ export function ReportsPage() {
       if (toDate) qs.set('toDate', toDate);
       if (productId) qs.set('productId', productId);
       if (userId) qs.set('userId', userId);
-      if (countDate) qs.set('countDate', countDate);
       await downloadAuthenticatedFile(`/reports/export?${qs.toString()}`, `al-qasr-${tab}.${format}`);
       toast.success(`Exported ${tab} (${format.toUpperCase()})`);
     } catch (err) {
@@ -151,7 +131,7 @@ export function ReportsPage() {
         <div>
           <h2 className="text-xl font-bold text-[#172554]">Stock Reports &amp; Exports</h2>
           <p className="text-xs sm:text-sm text-slate-500">
-            Valuation, needed items, movements, damaged/missing stock, and daily count differences.
+            Valuation, needed items, movements, and damaged/missing stock.
           </p>
         </div>
 
@@ -191,7 +171,6 @@ export function ReportsPage() {
             { id: 'needed', label: 'Needed List' },
             { id: 'movements', label: 'Stock Movements' },
             { id: 'damaged-missing', label: 'Damaged & Missing' },
-            { id: 'daily-counts', label: 'Daily Count Differences' },
           ].map((t) => (
             <button
               key={t.id}
@@ -245,27 +224,6 @@ export function ReportsPage() {
               onChange={(e) => setToDate(e.target.value)}
               className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs sm:text-sm"
             />
-          </div>
-        )}
-
-        {tab === 'daily-counts' && (
-          <div className="flex items-center gap-2 pt-2 border-t border-slate-100">
-            <span className="text-xs font-semibold text-slate-600">Filter by Count Date:</span>
-            <input
-              type="date"
-              value={countDate}
-              onChange={(e) => setCountDate(e.target.value)}
-              className="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs sm:text-sm"
-            />
-            {countDate && (
-              <button
-                type="button"
-                onClick={() => setCountDate('')}
-                className="text-xs text-[#2563EB] font-semibold"
-              >
-                Clear
-              </button>
-            )}
           </div>
         )}
       </div>
@@ -422,7 +380,7 @@ export function ReportsPage() {
             </table>
           </div>
         </div>
-      ) : tab === 'damaged-missing' ? (
+      ) : (
         <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs sm:text-sm">
@@ -458,53 +416,6 @@ export function ReportsPage() {
                         {formatCurrency(d.estimated_value, curr)}
                       </td>
                       <td className="py-2.5 px-4">{d.reported_by}</td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      ) : (
-        <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs sm:text-sm">
-              <thead>
-                <tr className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-600">
-                  <th className="py-3 px-4">Date</th>
-                  <th className="py-3 px-4">Product</th>
-                  <th className="py-3 px-4 text-right">System</th>
-                  <th className="py-3 px-4 text-right">Counted</th>
-                  <th className="py-3 px-4 text-right">Difference</th>
-                  <th className="py-3 px-4">Counted By</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {dailyCountsData.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="py-8 text-center text-slate-500">
-                      No daily count records found.
-                    </td>
-                  </tr>
-                ) : (
-                  dailyCountsData.map((c, idx) => (
-                    <tr key={`${c.count_date}-${idx}`}>
-                      <td className="py-2.5 px-4">{formatDate(c.count_date)}</td>
-                      <td className="py-2.5 px-4 font-semibold">{c.product_name}</td>
-                      <td className="py-2.5 px-4 text-right">{c.system_quantity}</td>
-                      <td className="py-2.5 px-4 text-right">
-                        {c.counted_quantity === null ? '—' : c.counted_quantity}
-                      </td>
-                      <td className="py-2.5 px-4 text-right">
-                        {c.difference === 0 ? (
-                          <StatusBadge variant="success">0</StatusBadge>
-                        ) : c.difference < 0 ? (
-                          <StatusBadge variant="danger">{c.difference}</StatusBadge>
-                        ) : (
-                          <StatusBadge variant="info">+{c.difference}</StatusBadge>
-                        )}
-                      </td>
-                      <td className="py-2.5 px-4">{c.counted_by_name}</td>
                     </tr>
                   ))
                 )}

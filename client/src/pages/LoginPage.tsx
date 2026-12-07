@@ -67,13 +67,13 @@ export function LoginPage() {
             Track Every Stock Change &amp; Know Exactly What to Buy
           </h2>
           <p className="text-sm sm:text-base text-blue-100/80 max-w-md leading-relaxed">
-            Built for AL QASR stationery inventory — instant Stock In / Out / Adjust updates, daily
-            physical stock counts, low-stock alerts, and supplier-ready Needed Lists.
+            Built for AL QASR stationery inventory — instant Stock In / Out / Adjust updates,
+            low-stock alerts, and supplier-ready Needed Lists.
           </p>
         </div>
 
         <p className="text-xs text-blue-200/70">
-          Authorized AL QASR personnel only. All stock changes and daily counts are logged.
+          Authorized AL QASR personnel only. All stock changes and staff actions are logged.
         </p>
       </div>
 

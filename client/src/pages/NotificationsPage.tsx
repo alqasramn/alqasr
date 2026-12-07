@@ -95,7 +95,7 @@ export function NotificationsPage() {
         <div>
           <h2 className="text-xl font-bold text-[#172554]">Notifications &amp; Stock Alerts</h2>
           <p className="text-xs sm:text-sm text-slate-500">
-            Low-stock &amp; out-of-stock alerts, daily count reminders, stock updates, and announcements.
+            Low-stock &amp; out-of-stock alerts, stock updates, and announcements.
           </p>
         </div>
 
@@ -140,7 +140,7 @@ export function NotificationsPage() {
         <EmptyState
           icon={Bell}
           title="No notifications"
-          description="You're all caught up! Stock alerts and daily count reminders will appear here."
+          description="You're all caught up! Stock alerts and announcements will appear here."
         />
       ) : (
         <div className="space-y-2.5">

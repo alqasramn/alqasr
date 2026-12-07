@@ -54,7 +54,7 @@ export function ActivityLogsPage() {
       <div>
         <h2 className="text-xl font-bold text-[#172554]">Activity Audit Logs</h2>
         <p className="text-xs sm:text-sm text-slate-500">
-          Immutable log of logins, product edits, stock updates, daily counts, staff changes, and settings updates.
+          Immutable log of logins, product edits, stock updates, staff changes, and settings updates.
         </p>
       </div>
 
@@ -85,9 +85,6 @@ export function ActivityLogsPage() {
           <option value="STOCK_IN">Stock In</option>
           <option value="STOCK_OUT">Stock Out</option>
           <option value="STOCK_ADJUSTMENT">Stock Adjustments</option>
-          <option value="DAILY_COUNT_DRAFT">Daily Count Drafts</option>
-          <option value="DAILY_COUNT_SUBMITTED">Daily Counts Submitted</option>
-          <option value="DAILY_COUNT_REOPENED">Daily Counts Reopened</option>
           <option value="PRODUCT_CREATED">Product Created</option>
           <option value="PRODUCT_UPDATED">Product Updated</option>
           <option value="STAFF_CREATED">Staff Created</option>

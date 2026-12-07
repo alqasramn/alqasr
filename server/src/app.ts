@@ -8,7 +8,6 @@ import { env } from './config/env.js';
 import { query } from './db/pool.js';
 import activityRoutes from './routes/activityRoutes.js';
 import authRoutes from './routes/authRoutes.js';
-import dailyCountRoutes from './routes/dailyCountRoutes.js';
 import dashboardRoutes from './routes/dashboardRoutes.js';
 import neededListRoutes from './routes/neededListRoutes.js';
 import notificationRoutes from './routes/notificationRoutes.js';
@@ -89,7 +88,6 @@ export function createApp() {
   app.use('/api/auth', authRoutes);
   app.use('/api/products', productRoutes);
   app.use('/api/stock', stockRoutes);
-  app.use('/api/daily-counts', dailyCountRoutes);
   app.use('/api/needed-list', neededListRoutes);
   app.use('/api/users', userRoutes);
   app.use('/api/dashboard', dashboardRoutes);

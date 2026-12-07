@@ -3,7 +3,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../app.js';
 import { execute, pool, queryOne } from '../db/pool.js';
 import { seedDatabase } from '../db/seed.js';
-import { checkAndCreateDailyCountReminder } from '../services/dailyCountReminderService.js';
 
 const app = createApp();
 
@@ -12,7 +11,6 @@ let staffToken = '';
 let staff2Token = '';
 let testProductId = 0;
 let secondProductId = 0;
-let todayCountId = 0;
 
 beforeAll(async () => {
   process.env.SEED_SAMPLE_DATA = 'true';
@@ -301,30 +299,16 @@ describe('AL QASR Stock Updation System Integration Tests', () => {
     expect(Number(resolvedCheck?.cnt)).toBe(0);
   });
 
-  it('5. Daily count: draft, submit with adjustment movement, Admin-only reopen, and once-per-day reminder', async () => {
-    const todayRes = await request(app)
-      .get('/api/daily-counts/today')
-      .set('Authorization', `Bearer ${staffToken}`);
-    expect(todayRes.status).toBe(200);
-    const items = todayRes.body.items as Array<{
-      product_id: number;
-      system_quantity: number;
-    }>;
+  it('5. Daily count endpoints are removed for Admin and Staff', async () => {
+    const [adminRes, staffRes] = await Promise.all([
+      request(app).get('/api/daily-counts/today').set('Authorization', `Bearer ${adminToken}`),
+      request(app).get('/api/daily-counts/today').set('Authorization', `Bearer ${staffToken}`),
+    ]);
+    expect(adminRes.status).toBe(404);
+    expect(staffRes.status).toBe(404);
 
-    // Save draft with partial changes
-    const draftPayload = items.map((i) => ({
-      productId: i.product_id,
-      countedQuantity: i.product_id === testProductId ? i.system_quantity - 2 : i.system_quantity,
-    }));
-    const draftRes = await request(app)
-      .post('/api/daily-counts/today/draft')
-      .set('Authorization', `Bearer ${staffToken}`)
-      .send({ items: draftPayload });
-    expect(draftRes.status).toBe(200);
-    todayCountId = draftRes.body.count.id;
-
-    // Reminder after reminder time creates exactly 1 notification
-    await request(app)
+    // Ensure settings save still works without dailyCountReminderTime
+    const setRes = await request(app)
       .put('/api/settings')
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
@@ -332,53 +316,8 @@ describe('AL QASR Stock Updation System Integration Tests', () => {
         defaultMinStock: 10,
         currencySymbol: '₹',
         unitsList: ['pcs', 'box', 'pack'],
-        dailyCountReminderTime: '00:00',
       });
-
-    const created1 = await checkAndCreateDailyCountReminder();
-    const created2 = await checkAndCreateDailyCountReminder();
-    expect(created1).toBe(true);
-    expect(created2).toBe(false);
-
-    // Submit count
-    const submitRes = await request(app)
-      .post('/api/daily-counts/today/submit')
-      .set('Authorization', `Bearer ${staffToken}`)
-      .send({ items: draftPayload });
-    expect(submitRes.status).toBe(201);
-    expect(submitRes.body.differencesCount).toBe(1);
-
-    // Second submit blocked
-    const dupSubmit = await request(app)
-      .post('/api/daily-counts/today/submit')
-      .set('Authorization', `Bearer ${staffToken}`)
-      .send({ items: draftPayload });
-    expect(dupSubmit.status).toBe(400);
-
-    // Verify stock updated and ADJUSTMENT movement with reason "Daily count" created
-    const prodCheck = await request(app)
-      .get(`/api/products/${testProductId}`)
-      .set('Authorization', `Bearer ${adminToken}`);
-    expect(prodCheck.body.product.stock_quantity).toBe(10);
-
-    const dcMov = await queryOne<{ reason: string; movement_type: string }>(
-      `SELECT reason, movement_type FROM stock_movements WHERE product_id = ? ORDER BY id DESC LIMIT 1`,
-      [testProductId]
-    );
-    expect(dcMov?.movement_type).toBe('ADJUSTMENT');
-    expect(dcMov?.reason).toBe('Daily count');
-
-    // Staff cannot reopen submitted count; Admin CAN reopen
-    const staffReopen = await request(app)
-      .post(`/api/daily-counts/${todayCountId}/reopen`)
-      .set('Authorization', `Bearer ${staffToken}`);
-    expect(staffReopen.status).toBe(403);
-
-    const adminReopen = await request(app)
-      .post(`/api/daily-counts/${todayCountId}/reopen`)
-      .set('Authorization', `Bearer ${adminToken}`);
-    expect(adminReopen.status).toBe(200);
-    expect(adminReopen.body.count.status).toBe('DRAFT');
+    expect(setRes.status).toBe(200);
   });
 
   it('6. Movement history visibility per role, product delete deactivation safeguard, reports & activity logs', async () => {
@@ -414,7 +353,7 @@ describe('AL QASR Stock Updation System Integration Tests', () => {
     const [damagedRep, csvRep, pdfRep, xlsxRep, actRes] = await Promise.all([
       request(app).get('/api/reports/damaged-missing').set('Authorization', `Bearer ${adminToken}`),
       request(app).get('/api/reports/export?type=movements&format=csv').set('Authorization', `Bearer ${adminToken}`),
-      request(app).get('/api/reports/export?type=daily-counts&format=pdf').set('Authorization', `Bearer ${adminToken}`),
+      request(app).get('/api/reports/export?type=needed&format=pdf').set('Authorization', `Bearer ${adminToken}`),
       request(app).get('/api/reports/export?type=stock-status&format=xlsx').set('Authorization', `Bearer ${adminToken}`),
       request(app).get('/api/activity?page=1&limit=10').set('Authorization', `Bearer ${adminToken}`),
     ]);

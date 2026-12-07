@@ -8,7 +8,6 @@ import {
   Boxes,
   ChevronLeft,
   ChevronRight,
-  ClipboardCheck,
   Download,
   LayoutDashboard,
   LogOut,
@@ -36,7 +35,6 @@ const ADMIN_NAV: NavItem[] = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/products', label: 'Products', icon: Package },
   { to: '/stock-update', label: 'Stock Update', icon: Boxes },
-  { to: '/daily-count', label: 'Daily Count', icon: ClipboardCheck },
   { to: '/needed-list', label: 'Needed List', icon: ShoppingCart },
   { to: '/stock-movements', label: 'Stock Movements', icon: ArrowLeftRight },
   { to: '/staff', label: 'Staff', icon: Users },
@@ -50,7 +48,6 @@ const STAFF_NAV: NavItem[] = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/products', label: 'Products', icon: Package },
   { to: '/stock-update', label: 'Stock Update', icon: Boxes },
-  { to: '/daily-count', label: 'Daily Count', icon: ClipboardCheck },
   { to: '/needed-list', label: 'Needed List', icon: ShoppingCart },
   { to: '/stock-movements', label: 'My Stock History', icon: ArrowLeftRight },
   { to: '/notifications', label: 'Notifications', icon: Bell },
@@ -84,8 +81,8 @@ export function Layout() {
 
   const mobileBottomNav = [
     navItems[0],
+    navItems.find((n) => n.to === '/products')!,
     navItems.find((n) => n.to === '/stock-update')!,
-    navItems.find((n) => n.to === '/daily-count')!,
     navItems.find((n) => n.to === '/needed-list')!,
   ].filter(Boolean);
 
@@ -357,11 +354,9 @@ export function Layout() {
           const shortLabel =
             item.label === 'Stock Update'
               ? 'Stock'
-              : item.label === 'Daily Count'
-                ? 'Count'
-                : item.label === 'Needed List'
-                  ? 'Needed'
-                  : item.label;
+              : item.label === 'Needed List'
+                ? 'Needed'
+                : item.label;
           return (
             <NavLink
               key={item.to}

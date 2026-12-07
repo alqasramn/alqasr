@@ -1,7 +1,6 @@
 import { Router } from 'express';
 import { query, queryOne } from '../db/pool.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
-import { checkAndCreateDailyCountReminder } from '../services/dailyCountReminderService.js';
 import { asyncHandler } from '../utils/errors.js';
 import { fetchNeededList } from './neededListRoutes.js';
 
@@ -12,8 +11,6 @@ router.get(
   requireAuth,
   requireRole('ADMIN'),
   asyncHandler(async (_req, res) => {
-    await checkAndCreateDailyCountReminder();
-
     const [
       pSum,
       todayMovementsAgg,
@@ -115,7 +112,6 @@ router.get(
   '/staff',
   requireAuth,
   asyncHandler(async (req, res) => {
-    await checkAndCreateDailyCountReminder();
     const userId = req.user!.id;
 
     const [myUpdatesAgg, lowStockProducts, todayCountRow, recentMovements] = await Promise.all([

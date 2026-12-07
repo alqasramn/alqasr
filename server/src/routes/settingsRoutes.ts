@@ -18,7 +18,9 @@ const updateSettingsSchema = z.object({
   unitsList: z.array(z.string().trim().min(1).max(40)).min(1, 'At least one unit is required'),
   dailyCountReminderTime: z
     .string()
-    .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Reminder time must be in HH:MM (24-hour) format'),
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Reminder time must be in HH:MM (24-hour) format')
+    .optional()
+    .default('18:00'),
 });
 
 function parseUnits(raw: unknown): string[] {

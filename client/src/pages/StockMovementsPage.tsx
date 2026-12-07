@@ -84,7 +84,7 @@ export function StockMovementsPage() {
         </h2>
         <p className="text-xs sm:text-sm text-slate-500">
           {isAdmin
-            ? 'Complete ledger of every Stock In, Stock Out, and Adjustment (including Daily Count updates).'
+            ? 'Complete ledger of every Stock In, Stock Out, and Adjustment update.'
             : 'Permanent log of your own Stock In, Stock Out, and Adjustment updates.'}
         </p>
       </div>

@@ -6,7 +6,6 @@ import {
   ArrowLeftRight,
   ArrowUpRight,
   Boxes,
-  ClipboardCheck,
   ShoppingCart,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -24,8 +23,6 @@ interface StaffDashboardData {
     myOutToday: number;
     myAdjustToday: number;
     lowStockCount: number;
-    todayCountStatus: 'DONE' | 'PENDING';
-    todayCountRawStatus?: string | null;
   };
   lowStockItems: Array<{
     id: number;
@@ -69,14 +66,14 @@ export function StaffDashboardPage() {
     load();
   }, [load]);
 
-  useAutoSync(['products', 'movements', 'counts', 'notifications'], () => load(true));
+  useAutoSync(['products', 'movements', 'notifications'], () => load(true));
 
   if (loading) {
     return (
       <div className="space-y-4 animate-pulse">
         <div className="h-24 bg-white rounded-xl border border-slate-200" />
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          {Array.from({ length: 3 }).map((_, i) => (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {Array.from({ length: 2 }).map((_, i) => (
             <div key={i} className="h-28 bg-white rounded-xl border border-slate-200" />
           ))}
         </div>
@@ -96,7 +93,7 @@ export function StaffDashboardPage() {
           </p>
           <h2 className="text-xl sm:text-2xl font-bold mt-1">Welcome, {user?.name}</h2>
           <p className="text-xs sm:text-sm text-blue-100/85 mt-1">
-            Record Stock In / Out / Adjustments, complete today&apos;s physical count, and check the Needed List.
+            Record Stock In / Out / Adjustments and check the Needed List.
           </p>
         </div>
 
@@ -109,13 +106,6 @@ export function StaffDashboardPage() {
             <span>Update Stock</span>
           </Link>
           <Link
-            to="/daily-count"
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-sm font-semibold"
-          >
-            <ClipboardCheck className="w-4 h-4" />
-            <span>Daily Count</span>
-          </Link>
-          <Link
             to="/needed-list"
             className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-sm font-semibold"
           >
@@ -126,7 +116,7 @@ export function StaffDashboardPage() {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
         <StatCard
           title="My Updates Today"
           value={data.summary.myUpdatesToday}
@@ -140,19 +130,6 @@ export function StaffDashboardPage() {
           subtitle="Needs replenishment"
           icon={AlertTriangle}
           tone="amber"
-        />
-        <StatCard
-          title="Today's Stock Count"
-          value={data.summary.todayCountStatus === 'DONE' ? 'Done' : 'Pending'}
-          subtitle={
-            data.summary.todayCountRawStatus === 'DRAFT'
-              ? 'Draft saved — finish & submit'
-              : data.summary.todayCountStatus === 'DONE'
-                ? 'Submitted for today'
-                : 'Not started yet today'
-          }
-          icon={ClipboardCheck}
-          tone={data.summary.todayCountStatus === 'DONE' ? 'green' : 'amber'}
         />
       </div>
 
