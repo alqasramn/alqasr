@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Activity, Edit3, KeyRound, Plus, Power, Users } from 'lucide-react';
+import { Activity, Edit3, KeyRound, Plus, Power, Trash2, Users } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { EmptyState } from '../components/EmptyState';
 import { Modal } from '../components/Modal';
@@ -94,6 +94,7 @@ export function StaffPage() {
       if (editing) {
         await api.patch(`/users/staff/${editing.id}`, {
           name: name.trim(),
+          username: username.trim(),
           email: email.trim() || null,
           phone: phone.trim() || null,
         });
@@ -124,6 +125,23 @@ export function StaffPage() {
       load();
     } catch (err) {
       toast.error(getApiErrorMessage(err, 'Failed to change account status'));
+    }
+  };
+
+  const handleDelete = async (s: StaffAccount) => {
+    if (
+      !window.confirm(
+        `Delete staff "${s.name}" (@${s.username})? If they have recorded stock movements or daily counts, their account will be deactivated instead to preserve audit history.`
+      )
+    ) {
+      return;
+    }
+    try {
+      const res = await api.delete(`/users/staff/${s.id}`);
+      toast.success(res.data.message || 'Staff removed');
+      load();
+    } catch (err) {
+      toast.error(getApiErrorMessage(err, 'Failed to delete staff account'));
     }
   };
 
@@ -263,6 +281,14 @@ export function StaffPage() {
                   >
                     <Power className="w-4 h-4" />
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(s)}
+                    title="Delete staff"
+                    className="p-1.5 rounded-lg text-slate-600 hover:bg-red-50 hover:text-[#DC2626]"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
                 </div>
               </div>
             </div>
@@ -288,33 +314,32 @@ export function StaffPage() {
             />
           </div>
 
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Username *</label>
+            <input
+              type="text"
+              required
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              placeholder="e.g., staff2"
+              className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm font-mono"
+            />
+          </div>
+
           {!editing && (
-            <>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Username *</label>
-                <input
-                  type="text"
-                  required
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  placeholder="e.g., staff2"
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm font-mono"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Initial Password * (min 8 chars)
-                </label>
-                <input
-                  type="password"
-                  required
-                  minLength={8}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
-                />
-              </div>
-            </>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Initial Password * (min 8 chars)
+              </label>
+              <input
+                type="password"
+                required
+                minLength={8}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
+              />
+            </div>
           )}
 
           <div>

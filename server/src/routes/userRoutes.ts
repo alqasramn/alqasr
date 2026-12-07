@@ -24,6 +24,13 @@ const createStaffSchema = z.object({
 
 const updateStaffSchema = z.object({
   name: z.string().trim().min(2).max(120).optional(),
+  username: z
+    .string()
+    .trim()
+    .min(3, 'Username must be at least 3 characters')
+    .max(60)
+    .regex(/^[a-zA-Z0-9_.-]+$/, 'Username can only contain letters, numbers, dots, underscores, or hyphens')
+    .optional(),
   email: z.string().trim().email().optional().nullable().or(z.literal('')),
   phone: z.string().trim().max(30).optional().nullable(),
 });
@@ -132,11 +139,20 @@ router.patch(
     }
 
     const nextName = data.name ?? existing.name;
+    const nextUsername = data.username ?? String(existing.username);
+    if (nextUsername.toLowerCase() !== String(existing.username).toLowerCase()) {
+      const dupUsername = await queryOne(
+        'SELECT id FROM users WHERE LOWER(username) = LOWER(?) AND id <> ?',
+        [nextUsername, id]
+      );
+      if (dupUsername) throw new AppError(409, `Username "${nextUsername}" is already taken`);
+    }
+
     const nextPhone = data.phone !== undefined ? data.phone || null : existing.phone;
 
     await execute(
-      `UPDATE users SET name = ?, email = ?, phone = ?, updated_at = NOW() WHERE id = ?`,
-      [nextName, nextEmail, nextPhone, id]
+      `UPDATE users SET name = ?, username = ?, email = ?, phone = ?, updated_at = NOW() WHERE id = ?`,
+      [nextName, nextUsername, nextEmail, nextPhone, id]
     );
 
     const updated = (await queryOne<Record<string, unknown>>(
@@ -273,6 +289,68 @@ router.get(
       staff: { ...staffMember, is_active: Boolean(staffMember.is_active) },
       recentMovements,
       recentCounts,
+    });
+  })
+);
+
+router.delete(
+  '/staff/:id',
+  asyncHandler(async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id)) throw new AppError(400, 'Invalid staff ID');
+
+    const existing = await queryOne<{ id: number; name: string; username: string }>(
+      `SELECT u.id, u.name, u.username
+       FROM users u JOIN roles r ON r.id = u.role_id
+       WHERE u.id = ? AND r.name = 'STAFF'`,
+      [id]
+    );
+    if (!existing) throw new AppError(404, 'Staff account not found');
+
+    const refs = await queryOne<{ mov_cnt: number; count_cnt: number }>(
+      `SELECT
+         (SELECT COUNT(*) FROM stock_movements WHERE user_id = ?) AS mov_cnt,
+         (SELECT COUNT(*) FROM daily_counts WHERE counted_by = ?) AS count_cnt`,
+      [id, id]
+    );
+
+    if ((refs?.mov_cnt || 0) > 0 || (refs?.count_cnt || 0) > 0) {
+      await execute('UPDATE users SET is_active = 0, updated_at = NOW() WHERE id = ?', [id]);
+      await logActivity({
+        userId: req.user!.id,
+        username: req.user!.username,
+        userRole: req.user!.role,
+        actionType: 'STAFF_DEACTIVATED',
+        description: `Deactivated staff "${existing.name}" (@${existing.username}) instead of deleting to preserve stock/count history`,
+        entityType: 'USER',
+        entityId: id,
+        ipAddress: req.ip,
+      });
+
+      res.json({
+        deleted: false,
+        deactivated: true,
+        message: `Staff "${existing.name}" has stock movement or daily count history and was deactivated instead of deleted to preserve audit records.`,
+      });
+      return;
+    }
+
+    await execute('DELETE FROM users WHERE id = ?', [id]);
+    await logActivity({
+      userId: req.user!.id,
+      username: req.user!.username,
+      userRole: req.user!.role,
+      actionType: 'STAFF_DELETED',
+      description: `Deleted unused staff account "${existing.name}" (@${existing.username})`,
+      entityType: 'USER',
+      entityId: id,
+      ipAddress: req.ip,
+    });
+
+    res.json({
+      deleted: true,
+      deactivated: false,
+      message: `Staff account "${existing.name}" deleted permanently`,
     });
   })
 );

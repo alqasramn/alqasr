@@ -427,5 +427,37 @@ describe('AL QASR Stock Updation System Integration Tests', () => {
     expect(actRes.status).toBe(200);
     expect(actRes.body.logs.length).toBeGreaterThan(0);
     expect(actRes.body.total).toBeGreaterThan(0);
+
+    // Staff full CRUD: edit username, delete staff with history (deactivates), delete unused staff (hard delete)
+    const tempStaff = await request(app)
+      .post('/api/users/staff')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ name: 'Temp Helper', username: 'temp_helper', password: 'Password@123' });
+    expect(tempStaff.status).toBe(201);
+    const tempId = tempStaff.body.staff.id;
+
+    const editStaff = await request(app)
+      .patch(`/api/users/staff/${tempId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ name: 'Temp Helper Updated', username: 'temp_helper_v2' });
+    expect(editStaff.status).toBe(200);
+    expect(editStaff.body.staff.username).toBe('temp_helper_v2');
+
+    const hardDelStaff = await request(app)
+      .delete(`/api/users/staff/${tempId}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(hardDelStaff.status).toBe(200);
+    expect(hardDelStaff.body.deleted).toBe(true);
+
+    // Deleting staff1 (who has movement history) deactivates instead of erasing audit trail
+    const staffListRes = await request(app)
+      .get('/api/users/staff')
+      .set('Authorization', `Bearer ${adminToken}`);
+    const s1 = staffListRes.body.staff.find((s: { username: string }) => s.username === 'staff1');
+    const softDelStaff = await request(app)
+      .delete(`/api/users/staff/${s1.id}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(softDelStaff.status).toBe(200);
+    expect(softDelStaff.body.deactivated).toBe(true);
   });
 });
