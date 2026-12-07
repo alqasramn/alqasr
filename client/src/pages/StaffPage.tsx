@@ -1,49 +1,40 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { BarChart3, Edit3, KeyRound, Plus, Power, Users } from 'lucide-react';
+import { Activity, Edit3, KeyRound, Plus, Power, Users } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { EmptyState } from '../components/EmptyState';
 import { Modal } from '../components/Modal';
 import { StatusBadge } from '../components/StatusBadge';
-import { useAuth } from '../context/AuthContext';
 import { api, getApiErrorMessage } from '../lib/api';
-import { formatCurrency, formatDateTime } from '../lib/format';
-import { SalesmanAccount } from '../types';
+import { formatDate, formatDateTime } from '../lib/format';
+import { StaffAccount } from '../types';
 
-interface SalesmanPerformance {
-  salesman: SalesmanAccount;
-  recentSales: Array<{
-    id: number;
-    invoice_number: string;
-    customer_name: string;
-    total_amount: number;
-    payment_method: string;
-    created_at: string;
-  }>;
-  stockUpdates: Array<{
+interface StaffActivityDetail {
+  staff: StaffAccount;
+  recentMovements: Array<{
     id: number;
     product_name: string;
+    unit: string;
+    previous_quantity: number;
     quantity_changed: number;
+    new_quantity: number;
     movement_type: string;
     reason: string;
     created_at: string;
   }>;
-  activities: Array<{
+  recentCounts: Array<{
     id: number;
-    action_type: string;
-    description: string;
-    created_at: string;
+    count_date: string;
+    status: string;
+    submitted_at: string | null;
   }>;
 }
 
-export function SalesmenPage() {
-  const { shopSettings } = useAuth();
-  const curr = shopSettings?.currency_symbol || '₹';
-
-  const [salesmen, setSalesmen] = useState<SalesmanAccount[]>([]);
+export function StaffPage() {
+  const [staffList, setStaffList] = useState<StaffAccount[]>([]);
   const [loading, setLoading] = useState(true);
 
   const [createModalOpen, setCreateModalOpen] = useState(false);
-  const [editing, setEditing] = useState<SalesmanAccount | null>(null);
+  const [editing, setEditing] = useState<StaffAccount | null>(null);
   const [name, setName] = useState('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -52,19 +43,19 @@ export function SalesmenPage() {
   const [saving, setSaving] = useState(false);
 
   const [resetModalOpen, setResetModalOpen] = useState(false);
-  const [resetTarget, setResetTarget] = useState<SalesmanAccount | null>(null);
+  const [resetTarget, setResetTarget] = useState<StaffAccount | null>(null);
   const [newPassword, setNewPassword] = useState('');
 
-  const [perfModalOpen, setPerfModalOpen] = useState(false);
-  const [perfData, setPerfData] = useState<SalesmanPerformance | null>(null);
+  const [activityModalOpen, setActivityModalOpen] = useState(false);
+  const [activityData, setActivityData] = useState<StaffActivityDetail | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await api.get('/users/salesmen');
-      setSalesmen(res.data.salesmen);
+      const res = await api.get('/users/staff');
+      setStaffList(res.data.staff);
     } catch (err) {
-      toast.error(getApiErrorMessage(err, 'Failed to load salesmen'));
+      toast.error(getApiErrorMessage(err, 'Failed to load staff accounts'));
     } finally {
       setLoading(false);
     }
@@ -84,7 +75,7 @@ export function SalesmenPage() {
     setCreateModalOpen(true);
   };
 
-  const openEdit = (s: SalesmanAccount) => {
+  const openEdit = (s: StaffAccount) => {
     setEditing(s);
     setName(s.name);
     setUsername(s.username);
@@ -98,35 +89,35 @@ export function SalesmenPage() {
     setSaving(true);
     try {
       if (editing) {
-        await api.patch(`/users/salesmen/${editing.id}`, {
+        await api.patch(`/users/staff/${editing.id}`, {
           name: name.trim(),
           email: email.trim() || null,
           phone: phone.trim() || null,
         });
-        toast.success('Salesman updated');
+        toast.success('Staff updated');
       } else {
-        await api.post('/users/salesmen', {
+        await api.post('/users/staff', {
           name: name.trim(),
           username: username.trim(),
           password,
           email: email.trim() || null,
           phone: phone.trim() || null,
         });
-        toast.success('Salesman account created');
+        toast.success('Staff account created');
       }
       setCreateModalOpen(false);
       load();
     } catch (err) {
-      toast.error(getApiErrorMessage(err, 'Failed to save salesman account'));
+      toast.error(getApiErrorMessage(err, 'Failed to save staff account'));
     } finally {
       setSaving(false);
     }
   };
 
-  const toggleStatus = async (s: SalesmanAccount) => {
+  const toggleStatus = async (s: StaffAccount) => {
     try {
-      await api.patch(`/users/salesmen/${s.id}/status`, { isActive: !s.is_active });
-      toast.success(s.is_active ? 'Salesman deactivated' : 'Salesman activated');
+      await api.patch(`/users/staff/${s.id}/status`, { isActive: !s.is_active });
+      toast.success(s.is_active ? 'Staff deactivated' : 'Staff activated');
       load();
     } catch (err) {
       toast.error(getApiErrorMessage(err, 'Failed to change account status'));
@@ -137,7 +128,7 @@ export function SalesmenPage() {
     e.preventDefault();
     if (!resetTarget) return;
     try {
-      await api.post(`/users/salesmen/${resetTarget.id}/reset-password`, { newPassword });
+      await api.post(`/users/staff/${resetTarget.id}/reset-password`, { newPassword });
       toast.success(`Password reset for @${resetTarget.username}`);
       setResetModalOpen(false);
       setNewPassword('');
@@ -146,13 +137,13 @@ export function SalesmenPage() {
     }
   };
 
-  const openPerformance = async (s: SalesmanAccount) => {
+  const openActivity = async (s: StaffAccount) => {
     try {
-      const res = await api.get(`/users/salesmen/${s.id}/performance`);
-      setPerfData(res.data);
-      setPerfModalOpen(true);
+      const res = await api.get(`/users/staff/${s.id}/activity`);
+      setActivityData(res.data);
+      setActivityModalOpen(true);
     } catch (err) {
-      toast.error(getApiErrorMessage(err, 'Failed to load performance details'));
+      toast.error(getApiErrorMessage(err, 'Failed to load staff activity'));
     }
   };
 
@@ -160,9 +151,9 @@ export function SalesmenPage() {
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-[#172554]">Salesman Accounts &amp; Performance</h2>
+          <h2 className="text-xl font-bold text-[#172554]">Staff Accounts &amp; Activity</h2>
           <p className="text-xs sm:text-sm text-slate-500">
-            Create counter staff credentials, control access status, and audit daily sales &amp; stock activity.
+            Create staff credentials, manage access, and inspect stock updates &amp; daily counts done.
           </p>
         </div>
         <button
@@ -171,23 +162,23 @@ export function SalesmenPage() {
           className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white text-sm font-semibold shadow-sm"
         >
           <Plus className="w-4 h-4" />
-          <span>Create Salesman</span>
+          <span>Create Staff</span>
         </button>
       </div>
 
       {loading ? (
         <div className="bg-white rounded-xl border border-slate-200 p-8 text-center text-sm text-slate-500">
-          Loading salesman accounts...
+          Loading staff accounts...
         </div>
-      ) : salesmen.length === 0 ? (
+      ) : staffList.length === 0 ? (
         <EmptyState
           icon={Users}
-          title="No salesman accounts yet"
-          description="Create a salesman account so counter staff can log in and bill customers."
+          title="No staff accounts yet"
+          description="Create a staff account so team members can record stock updates and daily counts."
         />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {salesmen.map((s) => (
+          {staffList.map((s) => (
             <div
               key={s.id}
               className={`bg-white rounded-xl border p-5 shadow-sm flex flex-col justify-between gap-4 ${
@@ -213,30 +204,31 @@ export function SalesmenPage() {
 
                 <div className="grid grid-cols-3 gap-2 mt-4 bg-slate-50 rounded-xl p-3 border border-slate-100 text-center">
                   <div>
+                    <p className="text-[11px] text-slate-500">Updates</p>
+                    <p className="text-xs font-bold text-[#172554]">{s.stock_updates_count}</p>
+                  </div>
+                  <div>
                     <p className="text-[11px] text-slate-500">Today</p>
-                    <p className="text-xs font-bold text-[#172554]">
-                      {formatCurrency(s.today_sales_amount, curr)}
-                    </p>
+                    <p className="text-xs font-bold text-slate-900">{s.today_updates_count}</p>
                   </div>
                   <div>
-                    <p className="text-[11px] text-slate-500">Total Bills</p>
-                    <p className="text-xs font-bold text-slate-900">{s.total_transactions}</p>
-                  </div>
-                  <div>
-                    <p className="text-[11px] text-slate-500">Stock Updates</p>
-                    <p className="text-xs font-bold text-slate-900">{s.stock_updates_count}</p>
+                    <p className="text-[11px] text-slate-500">Counts Done</p>
+                    <p className="text-xs font-bold text-[#16A34A]">{s.daily_counts_done}</p>
                   </div>
                 </div>
+                <p className="text-[11px] text-slate-400 mt-2">
+                  Last login: {formatDateTime(s.last_login_at)}
+                </p>
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
                 <button
                   type="button"
-                  onClick={() => openPerformance(s)}
+                  onClick={() => openActivity(s)}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-[#2563EB] text-xs font-semibold"
                 >
-                  <BarChart3 className="w-3.5 h-3.5" />
-                  <span>Performance</span>
+                  <Activity className="w-3.5 h-3.5" />
+                  <span>Activity</span>
                 </button>
 
                 <div className="flex items-center gap-1">
@@ -275,11 +267,11 @@ export function SalesmenPage() {
         </div>
       )}
 
-      {/* Create / Edit Salesman Modal */}
+      {/* Create / Edit Staff Modal */}
       <Modal
         open={createModalOpen}
         onClose={() => setCreateModalOpen(false)}
-        title={editing ? `Edit Salesman @${editing.username}` : 'Create Salesman Account'}
+        title={editing ? `Edit Staff @${editing.username}` : 'Create Staff Account'}
       >
         <form onSubmit={handleSave} className="space-y-4">
           <div>
@@ -302,13 +294,13 @@ export function SalesmenPage() {
                   required
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  placeholder="e.g., salesman2"
+                  placeholder="e.g., staff2"
                   className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm font-mono"
                 />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Initial Password * (min 8 characters)
+                  Initial Password * (min 8 chars)
                 </label>
                 <input
                   type="password"
@@ -396,49 +388,30 @@ export function SalesmenPage() {
         </form>
       </Modal>
 
-      {/* Performance & Activity Modal */}
+      {/* Staff Activity Modal */}
       <Modal
-        open={perfModalOpen}
-        onClose={() => setPerfModalOpen(false)}
-        title={`Salesman Performance · ${perfData?.salesman.name || ''}`}
-        subtitle={`@${perfData?.salesman.username || ''} · Last login: ${formatDateTime(perfData?.salesman.last_login_at)}`}
+        open={activityModalOpen}
+        onClose={() => setActivityModalOpen(false)}
+        title={`Staff Activity · ${activityData?.staff.name || ''}`}
+        subtitle={`@${activityData?.staff.username || ''} · Last login: ${formatDateTime(activityData?.staff.last_login_at)}`}
         size="xl"
       >
-        {perfData && (
+        {activityData && (
           <div className="space-y-5">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="border border-slate-200 rounded-xl p-4">
-                <h4 className="text-sm font-bold text-[#172554] mb-3">Recent Sales</h4>
-                {perfData.recentSales.length === 0 ? (
-                  <p className="text-xs text-slate-500">No sales recorded.</p>
-                ) : (
-                  <div className="space-y-2 max-h-56 overflow-y-auto">
-                    {perfData.recentSales.map((s) => (
-                      <div key={s.id} className="flex justify-between text-xs border-b border-slate-100 pb-1.5">
-                        <div>
-                          <p className="font-semibold text-slate-900">{s.invoice_number}</p>
-                          <p className="text-slate-400">{formatDateTime(s.created_at)}</p>
-                        </div>
-                        <span className="font-bold text-[#172554]">
-                          {formatCurrency(s.total_amount, curr)}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              <div className="border border-slate-200 rounded-xl p-4">
-                <h4 className="text-sm font-bold text-[#172554] mb-3">Recent Stock Updates</h4>
-                {perfData.stockUpdates.length === 0 ? (
+                <h4 className="text-sm font-bold text-[#172554] mb-3">Recent Stock Movements</h4>
+                {activityData.recentMovements.length === 0 ? (
                   <p className="text-xs text-slate-500">No stock updates recorded.</p>
                 ) : (
-                  <div className="space-y-2 max-h-56 overflow-y-auto">
-                    {perfData.stockUpdates.map((m) => (
+                  <div className="space-y-2 max-h-60 overflow-y-auto">
+                    {activityData.recentMovements.map((m) => (
                       <div key={m.id} className="flex justify-between text-xs border-b border-slate-100 pb-1.5">
                         <div className="min-w-0 pr-2">
                           <p className="font-semibold text-slate-900 truncate">{m.product_name}</p>
-                          <p className="text-slate-400 truncate">{m.reason}</p>
+                          <p className="text-slate-400 truncate">
+                            {m.movement_type} · {m.reason}
+                          </p>
                         </div>
                         <span
                           className={`font-bold shrink-0 ${
@@ -452,17 +425,23 @@ export function SalesmenPage() {
                   </div>
                 )}
               </div>
-            </div>
 
-            <div className="border border-slate-200 rounded-xl p-4">
-              <h4 className="text-sm font-bold text-[#172554] mb-3">Activity Audit History</h4>
-              <div className="space-y-2 max-h-56 overflow-y-auto">
-                {perfData.activities.map((a) => (
-                  <div key={a.id} className="text-xs border-l-2 border-[#2563EB]/40 pl-3 py-0.5">
-                    <p className="font-medium text-slate-800">{a.description}</p>
-                    <p className="text-[11px] text-slate-400">{formatDateTime(a.created_at)}</p>
+              <div className="border border-slate-200 rounded-xl p-4">
+                <h4 className="text-sm font-bold text-[#172554] mb-3">Daily Counts Done</h4>
+                {activityData.recentCounts.length === 0 ? (
+                  <p className="text-xs text-slate-500">No daily counts recorded.</p>
+                ) : (
+                  <div className="space-y-2 max-h-60 overflow-y-auto">
+                    {activityData.recentCounts.map((c) => (
+                      <div key={c.id} className="flex justify-between items-center text-xs border-b border-slate-100 pb-1.5">
+                        <span className="font-semibold text-slate-900">{formatDate(c.count_date)}</span>
+                        <StatusBadge variant={c.status === 'SUBMITTED' ? 'success' : 'warning'}>
+                          {c.status}
+                        </StatusBadge>
+                      </div>
+                    ))}
                   </div>
-                ))}
+                )}
               </div>
             </div>
           </div>

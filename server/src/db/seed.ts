@@ -2,175 +2,39 @@ import bcrypt from 'bcryptjs';
 import { pool, withTransaction } from './pool.js';
 import { runMigrations } from './migrate.js';
 
-const DEFAULT_CATEGORIES = [
-  { name: 'Notebooks and Registers', description: 'Spiral notebooks, ruled registers, diaries, and ledgers' },
-  { name: 'Pens and Pencils', description: 'Ballpoint, gel, fountain pens, mechanical pencils, and refills' },
-  { name: 'Erasers and Sharpeners', description: 'Dust-free erasers, blade sharpeners, and correction tapes' },
-  { name: 'Paper and Files', description: 'A4 copier reams, box files, lever arch folders, and envelopes' },
-  { name: 'Art and Craft Materials', description: 'Sketchbooks, acrylic paints, brushes, crayons, and craft paper' },
-  { name: 'School Supplies', description: 'Geometry boxes, rulers, lunch boxes, water bottles, and labels' },
-  { name: 'Office Supplies', description: 'Staplers, binders, sticky notes, tape dispensers, and calculators' },
-  { name: 'Bags and Accessories', description: 'School backpacks, pencil pouches, laptop sleeves, and ID holders' },
-  { name: 'Other Stationery Items', description: 'Gift wrap, ribbons, whiteboards, markers, and miscellaneous' },
-];
+const DEFAULT_UNITS = ['pcs', 'box', 'pack', 'dozen', 'ream', 'set', 'roll', 'bottle', 'bundle'];
 
-const STARTER_PRODUCTS = [
-  {
-    category: 'Notebooks and Registers',
-    name: 'Classmate Long Notebook 180 Pages',
-    productCode: 'AQ-NB-001',
-    barcode: '8902519001011',
-    brand: 'Classmate',
-    unit: 'Piece',
-    purchasePrice: 42,
-    sellingPrice: 60,
-    stockQuantity: 120,
-    minStockAlert: 20,
-    description: 'Single-line ruled long register with soft cover',
-  },
-  {
-    category: 'Notebooks and Registers',
-    name: 'A4 Spiral Bound Notebook 300 Pages',
-    productCode: 'AQ-NB-002',
-    barcode: '8902519001028',
-    brand: 'Navneet',
-    unit: 'Piece',
-    purchasePrice: 95,
-    sellingPrice: 135,
-    stockQuantity: 45,
-    minStockAlert: 12,
-    description: 'Heavy-duty spiral notebook with 70 GSM bright paper',
-  },
-  {
-    category: 'Pens and Pencils',
-    name: 'Reynolds Trimax Blue Gel Pen',
-    productCode: 'AQ-PN-001',
-    barcode: '8901875002014',
-    brand: 'Reynolds',
-    unit: 'Piece',
-    purchasePrice: 38,
-    sellingPrice: 55,
-    stockQuantity: 85,
-    minStockAlert: 15,
-    description: 'Waterproof liquid ink rollerball gel pen',
-  },
-  {
-    category: 'Pens and Pencils',
-    name: 'Apsara Platinum Extra Dark Pencils (Box of 10)',
-    productCode: 'AQ-PN-002',
-    barcode: '8901324002029',
-    brand: 'Apsara',
-    unit: 'Box',
-    purchasePrice: 45,
-    sellingPrice: 65,
-    stockQuantity: 8,
-    minStockAlert: 10,
-    description: 'Pack of 10 extra dark graphite pencils with free eraser and sharpener',
-  },
-  {
-    category: 'Erasers and Sharpeners',
-    name: 'Doms Dust-Free Eraser (Pack of 20)',
-    productCode: 'AQ-ER-001',
-    barcode: '8906073003017',
-    brand: 'Doms',
-    unit: 'Box',
-    purchasePrice: 68,
-    sellingPrice: 100,
-    stockQuantity: 30,
-    minStockAlert: 8,
-    description: 'Soft non-toxic dust-free erasers',
-  },
-  {
-    category: 'Paper and Files',
-    name: 'JK Copier A4 Paper 75 GSM (500 Sheets)',
-    productCode: 'AQ-PF-001',
-    barcode: '8901425004019',
-    brand: 'JK Paper',
-    unit: 'Ream',
-    purchasePrice: 235,
-    sellingPrice: 295,
-    stockQuantity: 54,
-    minStockAlert: 15,
-    description: 'High-brightness multipurpose office A4 printing ream',
-  },
-  {
-    category: 'Paper and Files',
-    name: 'Solo Lever Arch Box File Foolscap',
-    productCode: 'AQ-PF-002',
-    barcode: '8904106004026',
-    brand: 'Solo',
-    unit: 'Piece',
-    purchasePrice: 110,
-    sellingPrice: 160,
-    stockQuantity: 6,
-    minStockAlert: 10,
-    description: 'Durable laminated board box file with metal clip',
-  },
-  {
-    category: 'Art and Craft Materials',
-    name: 'Camlin Artists Acrylic Color Set (12 Shades)',
-    productCode: 'AQ-AC-001',
-    barcode: '8901425005016',
-    brand: 'Camlin',
-    unit: 'Set',
-    purchasePrice: 185,
-    sellingPrice: 250,
-    stockQuantity: 22,
-    minStockAlert: 6,
-    description: 'Vibrant water-resistant acrylic tubes for canvas and craft',
-  },
-  {
-    category: 'School Supplies',
-    name: 'Faber-Castell Mathematical Geometry Box',
-    productCode: 'AQ-SC-001',
-    barcode: '8901425006013',
-    brand: 'Faber-Castell',
-    unit: 'Piece',
-    purchasePrice: 115,
-    sellingPrice: 165,
-    stockQuantity: 28,
-    minStockAlert: 8,
-    description: 'Precision metal compass, divider, protractor, and set squares',
-  },
-  {
-    category: 'Office Supplies',
-    name: 'Kangaro HD-10D Compact Stapler',
-    productCode: 'AQ-OF-001',
-    barcode: '8901425007010',
-    brand: 'Kangaro',
-    unit: 'Piece',
-    purchasePrice: 75,
-    sellingPrice: 110,
-    stockQuantity: 0,
-    minStockAlert: 10,
-    description: 'All-metal construction office stapler for No. 10 pins',
-  },
-  {
-    category: 'Bags and Accessories',
-    name: 'Zipper Canvas Pencil & Tool Pouch',
-    productCode: 'AQ-BG-001',
-    barcode: '8901425008017',
-    brand: 'AL QASR Select',
-    unit: 'Piece',
-    purchasePrice: 90,
-    sellingPrice: 145,
-    stockQuantity: 35,
-    minStockAlert: 8,
-    description: 'Dual-compartment sturdy canvas pouch',
-  },
-  {
-    category: 'Other Stationery Items',
-    name: 'Camlin Whiteboard Marker Assorted (Pack of 4)',
-    productCode: 'AQ-OT-001',
-    barcode: '8901425009014',
-    brand: 'Camlin',
-    unit: 'Pack',
-    purchasePrice: 82,
-    sellingPrice: 120,
-    stockQuantity: 40,
-    minStockAlert: 10,
-    description: 'Refillable dry-erase markers in Black, Blue, Red, Green',
-  },
+const SAMPLE_PRODUCTS = [
+  // Healthy in-stock items
+  { name: 'Classmate Long Notebook 180 Pages', unit: 'pcs', sellingPrice: 60, stock: 120, min: 20, req: 150 },
+  { name: 'Navneet A4 Spiral Register 300 Pages', unit: 'pcs', sellingPrice: 135, stock: 45, min: 15, req: 60 },
+  { name: 'Reynolds Trimax Blue Gel Pen', unit: 'pcs', sellingPrice: 55, stock: 85, min: 25, req: 120 },
+  { name: 'Cello Butterflow Ball Pen (Pack of 10)', unit: 'pack', sellingPrice: 110, stock: 34, min: 10, req: 50 },
+  { name: 'JK Copier A4 Paper 75 GSM (500 Sheets)', unit: 'ream', sellingPrice: 295, stock: 54, min: 15, req: 80 },
+  { name: 'Doms Dust-Free Eraser (Box of 20)', unit: 'box', sellingPrice: 100, stock: 28, min: 8, req: 40 },
+  { name: 'Camlin Artists Acrylic Color Set (12 Shades)', unit: 'set', sellingPrice: 250, stock: 22, min: 6, req: 30 },
+  { name: 'Faber-Castell Mathematical Geometry Box', unit: 'pcs', sellingPrice: 165, stock: 26, min: 8, req: 35 },
+  { name: 'Zipper Canvas Pencil Pouch', unit: 'pcs', sellingPrice: 145, stock: 35, min: 10, req: 45 },
+  { name: 'Camlin Whiteboard Marker Assorted (Pack of 4)', unit: 'pack', sellingPrice: 120, stock: 40, min: 10, req: 50 },
+  { name: '3M Post-it Sticky Notes 3x3 (Pack of 12)', unit: 'pack', sellingPrice: 220, stock: 18, min: 6, req: 30 },
+  { name: 'Fevicol MR Craft Adhesive 100g', unit: 'bottle', sellingPrice: 45, stock: 42, min: 12, req: 60 },
+  { name: 'Scotch Transparent Tape 1 inch', unit: 'roll', sellingPrice: 35, stock: 60, min: 15, req: 80 },
+  { name: 'Natraj 15cm Plastic Scale (Dozen)', unit: 'dozen', sellingPrice: 72, stock: 16, min: 5, req: 24 },
+  { name: 'Classmate Drawing Book 40 Pages', unit: 'pcs', sellingPrice: 50, stock: 55, min: 15, req: 75 },
+
+  // Low-stock items (0 < stock <= min)
+  { name: 'Apsara Platinum Extra Dark Pencils (Box of 10)', unit: 'box', sellingPrice: 65, stock: 8, min: 12, req: 35 },
+  { name: 'Solo Lever Arch Box File Foolscap', unit: 'pcs', sellingPrice: 160, stock: 6, min: 10, req: 30 },
+  { name: 'Uni-ball Eye Fine Black Roller Pen', unit: 'pcs', sellingPrice: 70, stock: 9, min: 15, req: 50 },
+  { name: 'Kangaro No. 10 Stapler Pins (Box of 20)', unit: 'box', sellingPrice: 140, stock: 4, min: 8, req: 25 },
+  { name: 'Doms Wax Crayons 24 Shades', unit: 'box', sellingPrice: 90, stock: 5, min: 10, req: 30 },
+  { name: 'Casio MJ-12D Desktop Calculator', unit: 'pcs', sellingPrice: 520, stock: 2, min: 5, req: 12 },
+
+  // Out-of-stock items (stock = 0)
+  { name: 'Kangaro HD-10D Compact Stapler', unit: 'pcs', sellingPrice: 110, stock: 0, min: 10, req: 25 },
+  { name: 'Pilot V5 Hi-Tecpoint Blue Pen', unit: 'pcs', sellingPrice: 80, stock: 0, min: 12, req: 40 },
+  { name: 'Chart Paper Assorted Colors (Bundle of 50)', unit: 'bundle', sellingPrice: 180, stock: 0, min: 6, req: 20 },
+  { name: 'Faber-Castell Highlighter Set (Pack of 5)', unit: 'pack', sellingPrice: 150, stock: 0, min: 8, req: 25 },
 ];
 
 export async function seedDatabase(): Promise<void> {
@@ -179,8 +43,8 @@ export async function seedDatabase(): Promise<void> {
   await withTransaction(async (db) => {
     await db.execute(
       `INSERT IGNORE INTO roles (name, description) VALUES
-       ('ADMIN', 'Shop Owner with complete access to AL QASR management system'),
-       ('SALESMAN', 'Counter staff authorized for stock updates, billing, and personal history')`
+       ('ADMIN', 'Shop Owner with complete access to AL QASR stock management'),
+       ('STAFF', 'Shop staff authorized for stock updates, daily counts, and needed list')`
     );
 
     const roles = await db.query<{ id: number; name: string }>('SELECT id, name FROM roles');
@@ -188,22 +52,19 @@ export async function seedDatabase(): Promise<void> {
 
     await db.execute(
       `INSERT IGNORE INTO shop_settings (
-         id, shop_name, address, receipt_footer, whatsapp_webhook_url
+         id, shop_name, address, phone, default_min_stock, currency_symbol, units_list, daily_count_reminder_time
        ) VALUES (
          1,
          'AL QASR',
          'Main Market Road, Stationery Complex',
-         'Thank you for shopping at AL QASR! Goods once sold will only be exchanged with original receipt within 7 days.',
-         ''
-       )`
+         '+91 98765 43210',
+         10,
+         '₹',
+         ?,
+         '18:00'
+       )`,
+      [JSON.stringify(DEFAULT_UNITS)]
     );
-
-    for (const cat of DEFAULT_CATEGORIES) {
-      await db.execute(
-        `INSERT IGNORE INTO categories (name, description) VALUES (?, ?)`,
-        [cat.name, cat.description]
-      );
-    }
 
     const adminPassword = process.env.SEED_ADMIN_PASSWORD || 'AlQasrAdmin@2026';
     const adminHash = await bcrypt.hash(adminPassword, 10);
@@ -216,98 +77,89 @@ export async function seedDatabase(): Promise<void> {
     const adminRow = await db.queryOne<{ id: number }>('SELECT id FROM users WHERE username = ?', ['admin']);
     const adminId = adminRow!.id;
 
-    // Seed sample salesmen/suppliers/products ONLY when explicitly requested (e.g. automated tests)
-    if (process.env.SEED_SAMPLE_DATA === 'true') {
-      const salesmanPassword = process.env.SEED_SALESMAN_PASSWORD || 'Salesman@2026';
-      const salesmanHash = await bcrypt.hash(salesmanPassword, 10);
+    const staffPassword = process.env.SEED_STAFF_PASSWORD || 'Staff@2026';
+    const staffHash = await bcrypt.hash(staffPassword, 10);
+    await db.execute(
+      `INSERT IGNORE INTO users (role_id, name, username, email, phone, password_hash, is_active)
+       VALUES (?, ?, ?, ?, ?, ?, 1)`,
+      [roleMap.get('STAFF'), 'Tariq Ahmed', 'staff1', 'tariq@alqasr.local', '+91 98765 00002', staffHash]
+    );
 
-      await db.execute(
-        `INSERT IGNORE INTO users (role_id, name, username, email, phone, password_hash, is_active)
-         VALUES (?, ?, ?, ?, ?, ?, 1)`,
-        [roleMap.get('SALESMAN'), 'Tariq Ahmed', 'salesman1', 'tariq@alqasr.local', '+91 98765 00002', salesmanHash]
-      );
+    const staffRow = await db.queryOne<{ id: number }>('SELECT id FROM users WHERE username = ?', ['staff1']);
+    const staffId = staffRow!.id;
 
-      const supCount = await db.queryOne<{ cnt: number }>('SELECT COUNT(*) AS cnt FROM suppliers');
-      if ((supCount?.cnt || 0) === 0) {
-        await db.execute(
-          `INSERT INTO suppliers (name, phone, email, address) VALUES
-           ('National Paper & Stationery Mart', '+91 98111 22334', 'orders@nationalpaper.in', 'Wholesale Paper Market, Block B'),
-           ('Al-Falah Distributors', '+91 98222 33445', 'sales@alfalahdist.in', 'Stationery Hub, Street 4')`
+    const prodCount = await db.queryOne<{ cnt: number }>('SELECT COUNT(*) AS cnt FROM products');
+    if (Number(prodCount?.cnt || 0) === 0) {
+      const seededIds: Array<{ id: number; name: string; unit: string; stock: number }> = [];
+
+      for (const p of SAMPLE_PRODUCTS) {
+        const res = await db.execute(
+          `INSERT INTO products (
+            name, unit, selling_price, stock_quantity, min_stock_alert, required_stock, is_active, created_by
+          ) VALUES (?, ?, ?, ?, ?, ?, 1, ?)`,
+          [p.name, p.unit, p.sellingPrice, p.stock, p.min, p.req, adminId]
         );
-      }
+        const productId = res.insertId;
+        seededIds.push({ id: productId, name: p.name, unit: p.unit, stock: p.stock });
 
-      const prodCount = await db.queryOne<{ cnt: number }>('SELECT COUNT(*) AS cnt FROM products');
-      if ((prodCount?.cnt || 0) === 0) {
-        const cats = await db.query<{ id: number; name: string }>('SELECT id, name FROM categories');
-        const catMap = new Map(cats.map((c) => [c.name, c.id]));
-
-        for (const p of STARTER_PRODUCTS) {
-          const categoryId = catMap.get(p.category);
-          if (!categoryId) continue;
-
-          const prodInsert = await db.execute(
-            `INSERT INTO products (
-              category_id, name, product_code, barcode, brand, description, unit,
-              purchase_price, selling_price, stock_quantity, min_stock_alert, created_by
-            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+        if (p.stock === 0) {
+          await db.execute(
+            `INSERT INTO notifications (
+              type, title, message, severity, product_id, entity_type, entity_id, target_role, created_by
+            ) VALUES ('OUT_OF_STOCK', ?, ?, 'CRITICAL', ?, 'PRODUCT', ?, 'ALL', ?)`,
             [
-              categoryId,
-              p.name,
-              p.productCode,
-              p.barcode,
-              p.brand,
-              p.description,
-              p.unit,
-              p.purchasePrice,
-              p.sellingPrice,
-              p.stockQuantity,
-              p.minStockAlert,
+              `Out of stock: ${p.name}`,
+              `${p.name} has 0 ${p.unit} remaining in stock (target: ${p.req}).`,
+              productId,
+              String(productId),
               adminId,
             ]
           );
-          const productId = prodInsert.insertId;
-
-          if (p.stockQuantity > 0) {
-            await db.execute(
-              `INSERT INTO inventory_cost_layers (product_id, source_type, unit_cost, original_quantity, remaining_quantity)
-               VALUES (?, 'INITIAL', ?, ?, ?)`,
-              [productId, p.purchasePrice, p.stockQuantity, p.stockQuantity]
-            );
-            await db.execute(
-              `INSERT INTO stock_movements (
-                product_id, previous_quantity, quantity_changed, new_quantity,
-                movement_type, reason, user_id, user_role
-              ) VALUES (?, 0, ?, ?, 'INITIAL', 'Opening inventory setup', ?, 'ADMIN')`,
-              [productId, p.stockQuantity, p.stockQuantity, adminId]
-            );
-          }
-
-          if (p.stockQuantity === 0) {
-            await db.execute(
-              `INSERT INTO notifications (type, title, message, severity, product_id, entity_type, entity_id, target_role, created_by)
-               VALUES ('OUT_OF_STOCK', ?, ?, 'CRITICAL', ?, 'PRODUCT', ?, 'ALL', ?)`,
-              [
-                `Out of stock: ${p.name}`,
-                `${p.name} (${p.productCode}) has 0 units remaining in stock.`,
-                productId,
-                String(productId),
-                adminId,
-              ]
-            );
-          } else if (p.stockQuantity <= p.minStockAlert) {
-            await db.execute(
-              `INSERT INTO notifications (type, title, message, severity, product_id, entity_type, entity_id, target_role, created_by)
-               VALUES ('LOW_STOCK', ?, ?, 'WARNING', ?, 'PRODUCT', ?, 'ALL', ?)`,
-              [
-                `Low stock alert: ${p.name}`,
-                `${p.name} (${p.productCode}) is down to ${p.stockQuantity} ${p.unit}(s) (minimum alert: ${p.minStockAlert}).`,
-                productId,
-                String(productId),
-                adminId,
-              ]
-            );
-          }
+        } else if (p.stock <= p.min) {
+          await db.execute(
+            `INSERT INTO notifications (
+              type, title, message, severity, product_id, entity_type, entity_id, target_role, created_by
+            ) VALUES ('LOW_STOCK', ?, ?, 'WARNING', ?, 'PRODUCT', ?, 'ALL', ?)`,
+            [
+              `Low stock alert: ${p.name}`,
+              `${p.name} is down to ${p.stock} ${p.unit} (minimum: ${p.min}, target: ${p.req}).`,
+              productId,
+              String(productId),
+              adminId,
+            ]
+          );
         }
+      }
+
+      // Add a few realistic sample stock movements without creating fake current stock mismatches
+      if (seededIds.length >= 3) {
+        const first = seededIds[0];
+        const second = seededIds[1];
+        const lowItem = seededIds[15];
+
+        await db.execute(
+          `INSERT INTO stock_movements (
+            product_id, previous_quantity, quantity_changed, new_quantity,
+            movement_type, reason, supplier_name, notes, user_id, user_role
+          ) VALUES
+          (?, ?, 40, ?, 'STOCK_IN', 'Stock received', 'National Paper Mart', 'Morning restock delivery', ?, 'ADMIN'),
+          (?, ?, -5, ?, 'STOCK_OUT', 'Stock issued', NULL, 'Bulk counter dispatch', ?, 'STAFF'),
+          (?, ?, -2, ?, 'ADJUSTMENT', 'Damaged items', NULL, 'Water-damaged cover boxes', ?, 'STAFF')`,
+          [
+            first.id,
+            Math.max(0, first.stock - 40),
+            first.stock,
+            adminId,
+            second.id,
+            second.stock + 5,
+            second.stock,
+            staffId,
+            lowItem.id,
+            lowItem.stock + 2,
+            lowItem.stock,
+            staffId,
+          ]
+        );
       }
     }
   });
@@ -316,7 +168,7 @@ export async function seedDatabase(): Promise<void> {
 if (process.argv[1] && process.argv[1].endsWith('seed.ts')) {
   seedDatabase()
     .then(async () => {
-      console.log('TiDB seed completed successfully');
+      console.log('TiDB stock-only seed completed successfully');
       await pool.end();
     })
     .catch(async (err) => {

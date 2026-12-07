@@ -3,10 +3,10 @@ import { DbClient } from '../db/pool.js';
 interface StockNotificationCheckInput {
   productId: number;
   productName: string;
-  productCode: string;
   unit: string;
   newQuantity: number;
   minStockAlert: number;
+  requiredStock: number;
   isActive: boolean | number;
   actorId: number;
 }
@@ -14,7 +14,7 @@ interface StockNotificationCheckInput {
 /**
  * Evaluates product stock levels after any inventory change.
  * Prevents duplicate unresolved LOW_STOCK or OUT_OF_STOCK notifications for the same product,
- * and automatically resolves old alerts when stock is replenished.
+ * and automatically resolves old alerts when stock is replenished above minStockAlert.
  */
 export async function syncProductStockAlerts(
   db: DbClient,
@@ -46,7 +46,7 @@ export async function syncProductStockAlerts(
         ) VALUES ('OUT_OF_STOCK', ?, ?, 'CRITICAL', ?, 'PRODUCT', ?, 'ALL', ?)`,
         [
           `Out of stock: ${input.productName}`,
-          `${input.productName} (${input.productCode}) has reached 0 units in stock.`,
+          `${input.productName} has 0 ${input.unit} remaining (target: ${input.requiredStock}).`,
           input.productId,
           String(input.productId),
           input.actorId,
@@ -78,7 +78,7 @@ export async function syncProductStockAlerts(
         ) VALUES ('LOW_STOCK', ?, ?, 'WARNING', ?, 'PRODUCT', ?, 'ALL', ?)`,
         [
           `Low stock alert: ${input.productName}`,
-          `${input.productName} (${input.productCode}) has ${input.newQuantity} ${input.unit}(s) remaining (minimum: ${input.minStockAlert}).`,
+          `${input.productName} has ${input.newQuantity} ${input.unit} remaining (minimum: ${input.minStockAlert}, target: ${input.requiredStock}).`,
           input.productId,
           String(input.productId),
           input.actorId,
@@ -106,14 +106,15 @@ export async function createNotification(
     productId?: number | null;
     entityType?: string | null;
     entityId?: string | number | null;
-    targetRole?: 'ALL' | 'ADMIN' | 'SALESMAN';
+    targetRole?: 'ALL' | 'ADMIN' | 'STAFF';
+    reminderDate?: string | null;
     createdBy?: number | null;
   }
 ): Promise<void> {
   await db.execute(
     `INSERT INTO notifications (
-      type, title, message, severity, product_id, entity_type, entity_id, target_role, created_by
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      type, title, message, severity, product_id, entity_type, entity_id, target_role, reminder_date, created_by
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       params.type,
       params.title,
@@ -123,6 +124,7 @@ export async function createNotification(
       params.entityType ?? null,
       params.entityId != null ? String(params.entityId) : null,
       params.targetRole || 'ALL',
+      params.reminderDate ?? null,
       params.createdBy ?? null,
     ]
   );

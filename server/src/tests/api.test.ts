@@ -3,37 +3,27 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../app.js';
 import { execute, pool, queryOne } from '../db/pool.js';
 import { seedDatabase } from '../db/seed.js';
+import { checkAndCreateDailyCountReminder } from '../services/dailyCountReminderService.js';
 
 const app = createApp();
 
 let adminToken = '';
-let salesmanToken = '';
-let salesman2Token = '';
-let categoryId = 0;
-let createdProductId = 0;
-let createdSaleId = 0;
-let createdSaleItemId = 0;
+let staffToken = '';
+let staff2Token = '';
+let testProductId = 0;
+let secondProductId = 0;
+let todayCountId = 0;
 
 beforeAll(async () => {
-  process.env.SEED_SAMPLE_DATA = 'true';
   await execute('SET FOREIGN_KEY_CHECKS = 0');
   const tables = [
     'notification_reads',
     'notifications',
     'activity_logs',
-    'expenses',
-    'return_items',
-    'returns',
-    'sale_items',
-    'sales',
+    'daily_count_items',
+    'daily_counts',
     'stock_movements',
-    'inventory_cost_layers',
-    'purchase_items',
-    'purchases',
-    'customers',
-    'suppliers',
     'products',
-    'categories',
     'shop_settings',
     'users',
     'roles',
@@ -51,297 +41,384 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe('AL QASR TiDB Complete System Integration Tests', () => {
-  it('1. Authenticates Admin and rejects invalid credentials', async () => {
+describe('AL QASR Stock Updation System Integration Tests', () => {
+  it('1. Login and role access (ADMIN and STAFF)', async () => {
     const badRes = await request(app)
       .post('/api/auth/login')
-      .send({ username: 'admin', password: 'WrongPassword123' });
+      .send({ username: 'admin', password: 'WrongPassword' });
     expect(badRes.status).toBe(401);
 
-    const okRes = await request(app)
+    const adminRes = await request(app)
       .post('/api/auth/login')
       .send({ username: 'admin', password: process.env.SEED_ADMIN_PASSWORD || 'AlQasrAdmin@2026' });
-    expect(okRes.status).toBe(200);
-    expect(okRes.body.user.role).toBe('ADMIN');
-    expect(okRes.body.token).toBeTruthy();
-    adminToken = okRes.body.token;
-  });
+    expect(adminRes.status).toBe(200);
+    expect(adminRes.body.user.role).toBe('ADMIN');
+    adminToken = adminRes.body.token;
 
-  it('2. Authenticates Salesman and enforces RBAC across Admin endpoints', async () => {
-    const loginRes = await request(app)
+    const staffRes = await request(app)
       .post('/api/auth/login')
-      .send({ username: 'salesman1', password: process.env.SEED_SALESMAN_PASSWORD || 'Salesman@2026' });
-    expect(loginRes.status).toBe(200);
-    expect(loginRes.body.user.role).toBe('SALESMAN');
-    salesmanToken = loginRes.body.token;
+      .send({ username: 'staff1', password: process.env.SEED_STAFF_PASSWORD || 'Staff@2026' });
+    expect(staffRes.status).toBe(200);
+    expect(staffRes.body.user.role).toBe('STAFF');
+    staffToken = staffRes.body.token;
 
-    const checks = await Promise.all([
-      request(app).get('/api/dashboard/admin').set('Authorization', `Bearer ${salesmanToken}`),
-      request(app).get('/api/reports/financial').set('Authorization', `Bearer ${salesmanToken}`),
-      request(app).get('/api/settings').set('Authorization', `Bearer ${salesmanToken}`),
-      request(app).get('/api/users/salesmen').set('Authorization', `Bearer ${salesmanToken}`),
+    // Staff blocked from Admin-only endpoints
+    const forbidden = await Promise.all([
+      request(app).get('/api/dashboard/admin').set('Authorization', `Bearer ${staffToken}`),
+      request(app).get('/api/users/staff').set('Authorization', `Bearer ${staffToken}`),
+      request(app).get('/api/reports/stock-status').set('Authorization', `Bearer ${staffToken}`),
+      request(app).get('/api/activity').set('Authorization', `Bearer ${staffToken}`),
+      request(app).get('/api/settings').set('Authorization', `Bearer ${staffToken}`),
       request(app)
         .post('/api/products')
-        .set('Authorization', `Bearer ${salesmanToken}`)
+        .set('Authorization', `Bearer ${staffToken}`)
         .send({
-          name: 'Unauthorized Pen',
-          categoryId: 1,
-          purchasePrice: 5,
+          name: 'Blocked Product',
+          unit: 'pcs',
           sellingPrice: 10,
-          initialStockQuantity: 10,
-          unit: 'Piece',
+          stockQuantity: 5,
+          minStockAlert: 2,
+          requiredStock: 10,
         }),
     ]);
-
-    for (const res of checks) {
-      expect(res.status).toBe(403);
+    for (const r of forbidden) {
+      expect(r.status).toBe(403);
     }
 
-    const prodRes = await request(app)
-      .get('/api/products')
-      .set('Authorization', `Bearer ${salesmanToken}`);
-    expect(prodRes.status).toBe(200);
-    expect(prodRes.body.products.length).toBeGreaterThan(0);
-    expect(prodRes.body.products[0].purchase_price).toBeUndefined();
-  });
-
-  it('3. Admin creates salesman2 and can deactivate/reactivate account', async () => {
-    const createRes = await request(app)
-      .post('/api/users/salesmen')
+    // Admin creates staff2, deactivates -> login blocked, reactivates -> login works
+    const s2Create = await request(app)
+      .post('/api/users/staff')
       .set('Authorization', `Bearer ${adminToken}`)
-      .send({
-        name: 'Bilal Khan',
-        username: 'salesman2',
-        password: 'Password@123',
-        phone: '+91 90000 11111',
-      });
-    expect(createRes.status).toBe(201);
-    const s2Id = createRes.body.salesman.id;
-
-    const deactRes = await request(app)
-      .patch(`/api/users/salesmen/${s2Id}/status`)
-      .set('Authorization', `Bearer ${adminToken}`)
-      .send({ isActive: false });
-    expect(deactRes.status).toBe(200);
-
-    const blockedLogin = await request(app)
-      .post('/api/auth/login')
-      .send({ username: 'salesman2', password: 'Password@123' });
-    expect(blockedLogin.status).toBe(403);
+      .send({ name: 'Bilal Khan', username: 'staff2', password: 'Password@123' });
+    expect(s2Create.status).toBe(201);
+    const s2Id = s2Create.body.staff.id;
 
     await request(app)
-      .patch(`/api/users/salesmen/${s2Id}/status`)
+      .patch(`/api/users/staff/${s2Id}/status`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ isActive: false });
+
+    const blocked = await request(app)
+      .post('/api/auth/login')
+      .send({ username: 'staff2', password: 'Password@123' });
+    expect(blocked.status).toBe(403);
+
+    await request(app)
+      .patch(`/api/users/staff/${s2Id}/status`)
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ isActive: true });
 
-    const okLogin = await request(app)
+    const s2Login = await request(app)
       .post('/api/auth/login')
-      .send({ username: 'salesman2', password: 'Password@123' });
-    expect(okLogin.status).toBe(200);
-    salesman2Token = okLogin.body.token;
+      .send({ username: 'staff2', password: 'Password@123' });
+    expect(s2Login.status).toBe(200);
+    staff2Token = s2Login.body.token;
   });
 
-  it('4. Admin creates & edits products, prevents duplicate code/barcode', async () => {
-    const catRes = await request(app)
-      .get('/api/categories')
-      .set('Authorization', `Bearer ${adminToken}`);
-    categoryId = catRes.body.categories[0].id;
+  it('2. Product add/edit: unique name (case-insensitive) & requiredStock >= minStockAlert', async () => {
+    const invalidTarget = await request(app)
+      .post('/api/products')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        name: 'Invalid Target Product',
+        unit: 'pcs',
+        sellingPrice: 50,
+        stockQuantity: 10,
+        minStockAlert: 15,
+        requiredStock: 10,
+      });
+    expect(invalidTarget.status).toBe(400);
 
     const createRes = await request(app)
       .post('/api/products')
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
-        name: 'AL QASR Premium Gel Pen Set',
-        categoryId,
-        purchasePrice: 50,
-        sellingPrice: 80,
-        initialStockQuantity: 15,
-        unit: 'Pack',
-        barcode: '9998887776661',
+        name: 'AL QASR Test Gel Pen',
+        unit: 'box',
+        sellingPrice: 100,
+        stockQuantity: 12,
         minStockAlert: 5,
+        requiredStock: 20,
       });
     expect(createRes.status).toBe(201);
-    expect(createRes.body.product.product_code).toMatch(/^AQ-/);
-    createdProductId = createRes.body.product.id;
+    testProductId = createRes.body.product.id;
 
+    // Duplicate name (case-insensitive) rejected
     const dupRes = await request(app)
       .post('/api/products')
       .set('Authorization', `Bearer ${adminToken}`)
       .send({
-        name: 'Duplicate Barcode Test',
-        categoryId,
-        purchasePrice: 10,
-        sellingPrice: 20,
-        initialStockQuantity: 5,
-        unit: 'Piece',
-        barcode: '9998887776661',
+        name: 'al qasr test gel pen',
+        unit: 'box',
+        sellingPrice: 100,
+        stockQuantity: 5,
+        minStockAlert: 2,
+        requiredStock: 10,
       });
     expect(dupRes.status).toBe(409);
 
-    const editRes = await request(app)
-      .put(`/api/products/${createdProductId}`)
+    const create2 = await request(app)
+      .post('/api/products')
       .set('Authorization', `Bearer ${adminToken}`)
-      .send({ sellingPrice: 85 });
+      .send({
+        name: 'AL QASR Test Marker',
+        unit: 'pack',
+        sellingPrice: 80,
+        stockQuantity: 10,
+        minStockAlert: 4,
+        requiredStock: 15,
+      });
+    expect(create2.status).toBe(201);
+    secondProductId = create2.body.product.id;
+
+    const editRes = await request(app)
+      .put(`/api/products/${testProductId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ sellingPrice: 120 });
     expect(editRes.status).toBe(200);
-    expect(Number(editRes.body.product.selling_price)).toBe(85);
+    expect(Number(editRes.body.product.selling_price)).toBe(120);
   });
 
-  it('5. Stock In, Stock Out, Adjustment, and negative-stock prevention', async () => {
+  it('3. Stock In, Stock Out, Adjust (all reasons), negative-stock block & bulk rollback', async () => {
     const inRes = await request(app)
       .post('/api/stock/in')
-      .set('Authorization', `Bearer ${salesmanToken}`)
-      .send({ productId: createdProductId, quantity: 5, purchaseReference: 'PO-101' });
+      .set('Authorization', `Bearer ${staffToken}`)
+      .send({
+        productId: testProductId,
+        quantity: 8,
+        supplierName: 'National Paper Mart',
+        notes: 'Delivered',
+      });
     expect(inRes.status).toBe(201);
     expect(inRes.body.movement.new_quantity).toBe(20);
+    expect(inRes.body.movement.supplier_name).toBe('National Paper Mart');
 
     const outRes = await request(app)
       .post('/api/stock/out')
-      .set('Authorization', `Bearer ${salesmanToken}`)
-      .send({ productId: createdProductId, quantity: 2, reason: 'Damaged items' });
+      .set('Authorization', `Bearer ${staffToken}`)
+      .send({ productId: testProductId, quantity: 5, notes: 'Issued to display' });
     expect(outRes.status).toBe(201);
-    expect(outRes.body.movement.new_quantity).toBe(18);
+    expect(outRes.body.movement.new_quantity).toBe(15);
 
-    const negOutRes = await request(app)
+    // Negative stock blocked
+    const negRes = await request(app)
       .post('/api/stock/out')
-      .set('Authorization', `Bearer ${salesmanToken}`)
-      .send({ productId: createdProductId, quantity: 999, reason: 'Missing items' });
-    expect(negOutRes.status).toBe(400);
+      .set('Authorization', `Bearer ${staffToken}`)
+      .send({ productId: testProductId, quantity: 999 });
+    expect(negRes.status).toBe(400);
 
-    const s1Mov = await request(app)
-      .get('/api/stock/movements')
-      .set('Authorization', `Bearer ${salesmanToken}`);
-    const s2Mov = await request(app)
-      .get('/api/stock/movements')
-      .set('Authorization', `Bearer ${salesman2Token}`);
-    expect(s1Mov.body.movements.length).toBeGreaterThanOrEqual(2);
-    expect(s2Mov.body.movements.length).toBe(0);
+    // Adjust with every allowed reason
+    const reasons = [
+      'Damaged items',
+      'Missing items',
+      'Physical stock mismatch',
+      'Counting errors',
+      'Other',
+    ];
+    let expectedQty = 15;
+    for (const r of reasons) {
+      expectedQty -= 1;
+      const adj = await request(app)
+        .post('/api/stock/adjust')
+        .set('Authorization', `Bearer ${staffToken}`)
+        .send({ productId: testProductId, newQuantity: expectedQty, reason: r });
+      expect(adj.status).toBe(201);
+      expect(adj.body.movement.reason).toBe(r);
+    }
+    expect(expectedQty).toBe(10);
+
+    // Bulk update rollback test: first line valid (+5 on secondProductId), second line invalid (Stock Out 999 on testProductId)
+    const badBulk = await request(app)
+      .post('/api/stock/bulk')
+      .set('Authorization', `Bearer ${staffToken}`)
+      .send({
+        items: [
+          { movementType: 'STOCK_IN', productId: secondProductId, quantity: 5 },
+          { movementType: 'STOCK_OUT', productId: testProductId, quantity: 999 },
+        ],
+      });
+    expect(badBulk.status).toBe(400);
+
+    // Verify secondProductId stock remained 10 (rolled back!)
+    const p2Check = await request(app)
+      .get(`/api/products/${secondProductId}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(p2Check.body.product.stock_quantity).toBe(10);
   });
 
-  it('6. POS Sale deducts stock, prevents excess discount, generates PDF, and triggers non-duplicate low-stock alert', async () => {
-    const badDiscRes = await request(app)
-      .post('/api/sales')
-      .set('Authorization', `Bearer ${salesmanToken}`)
-      .send({
-        paymentMethod: 'CASH',
-        discountPercent: 50,
-        items: [{ productId: createdProductId, quantity: 1 }],
-      });
-    expect(badDiscRes.status).toBe(403);
+  it('4. Low/Out-of-stock alert creation (no duplicates) & auto-resolve + Needed List', async () => {
+    // Reduce testProductId from 10 -> 4 (<= minStockAlert 5) -> triggers 1 LOW_STOCK alert
+    await request(app)
+      .post('/api/stock/out')
+      .set('Authorization', `Bearer ${staffToken}`)
+      .send({ productId: testProductId, quantity: 6 });
 
-    const saleRes = await request(app)
-      .post('/api/sales')
-      .set('Authorization', `Bearer ${salesmanToken}`)
-      .send({
-        customerName: 'Amina Stationery Buyer',
-        paymentMethod: 'UPI',
-        paymentReference: 'UPI-554433',
-        discountPercent: 10,
-        items: [{ productId: createdProductId, quantity: 14 }],
-      });
-    expect(saleRes.status).toBe(201);
-    createdSaleId = saleRes.body.sale.id;
+    // Reduce again 4 -> 2 -> still LOW_STOCK, must remain 1 unresolved alert
+    await request(app)
+      .post('/api/stock/out')
+      .set('Authorization', `Bearer ${staffToken}`)
+      .send({ productId: testProductId, quantity: 2 });
 
-    const detailRes = await request(app)
-      .get(`/api/sales/${createdSaleId}`)
-      .set('Authorization', `Bearer ${salesmanToken}`);
-    expect(detailRes.status).toBe(200);
-    createdSaleItemId = detailRes.body.items[0].id;
-
-    const forbiddenSale = await request(app)
-      .get(`/api/sales/${createdSaleId}`)
-      .set('Authorization', `Bearer ${salesman2Token}`);
-    expect(forbiddenSale.status).toBe(403);
-
-    const sale2Res = await request(app)
-      .post('/api/sales')
-      .set('Authorization', `Bearer ${salesmanToken}`)
-      .send({
-        paymentMethod: 'CASH',
-        items: [{ productId: createdProductId, quantity: 1 }],
-      });
-    expect(sale2Res.status).toBe(201);
-
-    const notifCount = await queryOne<{ cnt: number }>(
-      `SELECT COUNT(*) AS cnt FROM notifications
-       WHERE product_id = ? AND type = 'LOW_STOCK' AND is_resolved = 0`,
-      [createdProductId]
+    const lowNotifs = await queryOne<{ cnt: number }>(
+      `SELECT COUNT(*) AS cnt FROM notifications WHERE product_id = ? AND type = 'LOW_STOCK' AND is_resolved = 0`,
+      [testProductId]
     );
-    expect(Number(notifCount?.cnt)).toBe(1);
+    expect(Number(lowNotifs?.cnt)).toBe(1);
 
-    const pdfRes = await request(app)
-      .get(`/api/sales/${createdSaleId}/invoice-pdf`)
-      .set('Authorization', `Bearer ${salesmanToken}`);
+    // Needed List check: testProductId (stock 2, min 5, req 20, price 120) => qtyToBuy 18, estCost 2160
+    const neededRes = await request(app)
+      .get('/api/needed-list')
+      .set('Authorization', `Bearer ${staffToken}`);
+    expect(neededRes.status).toBe(200);
+    const neededItem = neededRes.body.items.find(
+      (i: { id: number }) => i.id === testProductId
+    );
+    expect(neededItem).toBeTruthy();
+    expect(neededItem.quantity_to_buy).toBe(18);
+    expect(neededItem.estimated_cost).toBe(2160);
+
+    // PDF & Excel exports on Needed List
+    const [pdfRes, xlsxRes] = await Promise.all([
+      request(app).get('/api/needed-list/export?format=pdf').set('Authorization', `Bearer ${staffToken}`),
+      request(app).get('/api/needed-list/export?format=xlsx').set('Authorization', `Bearer ${staffToken}`),
+    ]);
     expect(pdfRes.status).toBe(200);
     expect(pdfRes.headers['content-type']).toContain('application/pdf');
-  });
-
-  it('7. Concurrent POS stock updates prevent overselling / negative stock', async () => {
-    const [r1, r2] = await Promise.all([
-      request(app)
-        .post('/api/sales')
-        .set('Authorization', `Bearer ${salesmanToken}`)
-        .send({ paymentMethod: 'CASH', items: [{ productId: createdProductId, quantity: 2 }] }),
-      request(app)
-        .post('/api/sales')
-        .set('Authorization', `Bearer ${salesman2Token}`)
-        .send({ paymentMethod: 'CASH', items: [{ productId: createdProductId, quantity: 2 }] }),
-    ]);
-
-    const statuses = [r1.status, r2.status].sort();
-    expect(statuses).toEqual([201, 400]);
-
-    const prodCheck = await request(app)
-      .get(`/api/products/${createdProductId}`)
-      .set('Authorization', `Bearer ${adminToken}`);
-    expect(prodCheck.body.product.stock_quantity).toBe(1);
-  });
-
-  it('8. Admin processes partial return, restores stock, and preserves historical product safeguard', async () => {
-    const retRes = await request(app)
-      .post(`/api/sales/${createdSaleId}/returns`)
-      .set('Authorization', `Bearer ${adminToken}`)
-      .send({
-        reason: 'Customer bought extra packs',
-        refundMethod: 'CASH',
-        restockItems: true,
-        items: [{ saleItemId: createdSaleItemId, quantity: 2 }],
-      });
-    expect(retRes.status).toBe(201);
-
-    const prodCheck = await request(app)
-      .get(`/api/products/${createdProductId}`)
-      .set('Authorization', `Bearer ${adminToken}`);
-    expect(prodCheck.body.product.stock_quantity).toBe(3);
-
-    const delRes = await request(app)
-      .delete(`/api/products/${createdProductId}`)
-      .set('Authorization', `Bearer ${adminToken}`);
-    expect(delRes.status).toBe(409);
-  });
-
-  it('9. Admin reports, exports (CSV/XLSX/PDF), and activity logs work accurately', async () => {
-    const [finRes, csvRes, xlsxRes, pdfRes, logsRes] = await Promise.all([
-      request(app).get('/api/reports/financial').set('Authorization', `Bearer ${adminToken}`),
-      request(app).get('/api/reports/export?type=sales&format=csv').set('Authorization', `Bearer ${adminToken}`),
-      request(app).get('/api/reports/export?type=inventory&format=xlsx').set('Authorization', `Bearer ${adminToken}`),
-      request(app).get('/api/reports/export?type=financial&format=pdf').set('Authorization', `Bearer ${adminToken}`),
-      request(app).get('/api/activity').set('Authorization', `Bearer ${adminToken}`),
-    ]);
-
-    expect(finRes.status).toBe(200);
-    expect(finRes.body.financial.totalSalesRevenue).toBeGreaterThan(0);
-    expect(finRes.body.financial.returns).toBeGreaterThan(0);
-
-    expect(csvRes.status).toBe(200);
-    expect(csvRes.headers['content-type']).toContain('text/csv');
-
     expect(xlsxRes.status).toBe(200);
     expect(xlsxRes.headers['content-type']).toContain('spreadsheetml');
 
-    expect(pdfRes.status).toBe(200);
-    expect(pdfRes.headers['content-type']).toContain('application/pdf');
+    // Restock testProductId +10 (2 -> 12 > min 5) -> LOW_STOCK auto-resolves
+    await request(app)
+      .post('/api/stock/in')
+      .set('Authorization', `Bearer ${staffToken}`)
+      .send({ productId: testProductId, quantity: 10 });
 
-    expect(logsRes.status).toBe(200);
-    expect(logsRes.body.logs.length).toBeGreaterThan(5);
+    const resolvedCheck = await queryOne<{ cnt: number }>(
+      `SELECT COUNT(*) AS cnt FROM notifications WHERE product_id = ? AND type = 'LOW_STOCK' AND is_resolved = 0`,
+      [testProductId]
+    );
+    expect(Number(resolvedCheck?.cnt)).toBe(0);
+  });
+
+  it('5. Daily count: draft, submit with adjustment movement, Admin-only reopen, and once-per-day reminder', async () => {
+    const todayRes = await request(app)
+      .get('/api/daily-counts/today')
+      .set('Authorization', `Bearer ${staffToken}`);
+    expect(todayRes.status).toBe(200);
+    const items = todayRes.body.items as Array<{
+      product_id: number;
+      system_quantity: number;
+    }>;
+
+    // Save draft with partial changes
+    const draftPayload = items.map((i) => ({
+      productId: i.product_id,
+      countedQuantity: i.product_id === testProductId ? i.system_quantity - 2 : i.system_quantity,
+    }));
+    const draftRes = await request(app)
+      .post('/api/daily-counts/today/draft')
+      .set('Authorization', `Bearer ${staffToken}`)
+      .send({ items: draftPayload });
+    expect(draftRes.status).toBe(200);
+    todayCountId = draftRes.body.count.id;
+
+    // Reminder after reminder time creates exactly 1 notification
+    await request(app)
+      .put('/api/settings')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        shopName: 'AL QASR',
+        defaultMinStock: 10,
+        currencySymbol: '₹',
+        unitsList: ['pcs', 'box', 'pack'],
+        dailyCountReminderTime: '00:00',
+      });
+
+    const created1 = await checkAndCreateDailyCountReminder();
+    const created2 = await checkAndCreateDailyCountReminder();
+    expect(created1).toBe(true);
+    expect(created2).toBe(false);
+
+    // Submit count
+    const submitRes = await request(app)
+      .post('/api/daily-counts/today/submit')
+      .set('Authorization', `Bearer ${staffToken}`)
+      .send({ items: draftPayload });
+    expect(submitRes.status).toBe(201);
+    expect(submitRes.body.differencesCount).toBe(1);
+
+    // Second submit blocked
+    const dupSubmit = await request(app)
+      .post('/api/daily-counts/today/submit')
+      .set('Authorization', `Bearer ${staffToken}`)
+      .send({ items: draftPayload });
+    expect(dupSubmit.status).toBe(400);
+
+    // Verify stock updated and ADJUSTMENT movement with reason "Daily count" created
+    const prodCheck = await request(app)
+      .get(`/api/products/${testProductId}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(prodCheck.body.product.stock_quantity).toBe(10);
+
+    const dcMov = await queryOne<{ reason: string; movement_type: string }>(
+      `SELECT reason, movement_type FROM stock_movements WHERE product_id = ? ORDER BY id DESC LIMIT 1`,
+      [testProductId]
+    );
+    expect(dcMov?.movement_type).toBe('ADJUSTMENT');
+    expect(dcMov?.reason).toBe('Daily count');
+
+    // Staff cannot reopen submitted count; Admin CAN reopen
+    const staffReopen = await request(app)
+      .post(`/api/daily-counts/${todayCountId}/reopen`)
+      .set('Authorization', `Bearer ${staffToken}`);
+    expect(staffReopen.status).toBe(403);
+
+    const adminReopen = await request(app)
+      .post(`/api/daily-counts/${todayCountId}/reopen`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(adminReopen.status).toBe(200);
+    expect(adminReopen.body.count.status).toBe('DRAFT');
+  });
+
+  it('6. Movement history visibility per role, product delete deactivation safeguard, reports & activity logs', async () => {
+    // Staff1 sees own movements; Staff2 (who never updated stock) sees 0 movements
+    const [s1Mov, s2Mov, adminMov] = await Promise.all([
+      request(app).get('/api/stock/movements').set('Authorization', `Bearer ${staffToken}`),
+      request(app).get('/api/stock/movements').set('Authorization', `Bearer ${staff2Token}`),
+      request(app).get('/api/stock/movements').set('Authorization', `Bearer ${adminToken}`),
+    ]);
+    expect(s1Mov.body.movements.length).toBeGreaterThan(3);
+    expect(s2Mov.body.movements.length).toBe(0);
+    expect(adminMov.body.movements.length).toBeGreaterThanOrEqual(s1Mov.body.movements.length);
+
+    // Deleting a product that has movement history deactivates instead of erasing history
+    const delWithMov = await request(app)
+      .delete(`/api/products/${testProductId}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(delWithMov.status).toBe(200);
+    expect(delWithMov.body.deactivated).toBe(true);
+
+    const checkProd = await request(app)
+      .get(`/api/products/${testProductId}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(checkProd.body.product.is_active).toBe(false);
+
+    // Admin reports, exports, and paginated activity logs
+    const [damagedRep, csvRep, pdfRep, xlsxRep, actRes] = await Promise.all([
+      request(app).get('/api/reports/damaged-missing').set('Authorization', `Bearer ${adminToken}`),
+      request(app).get('/api/reports/export?type=movements&format=csv').set('Authorization', `Bearer ${adminToken}`),
+      request(app).get('/api/reports/export?type=daily-counts&format=pdf').set('Authorization', `Bearer ${adminToken}`),
+      request(app).get('/api/reports/export?type=stock-status&format=xlsx').set('Authorization', `Bearer ${adminToken}`),
+      request(app).get('/api/activity?page=1&limit=10').set('Authorization', `Bearer ${adminToken}`),
+    ]);
+
+    expect(damagedRep.status).toBe(200);
+    expect(damagedRep.body.items.length).toBeGreaterThanOrEqual(2);
+    expect(csvRep.status).toBe(200);
+    expect(pdfRep.status).toBe(200);
+    expect(xlsxRep.status).toBe(200);
+    expect(actRes.status).toBe(200);
+    expect(actRes.body.logs.length).toBeGreaterThan(0);
+    expect(actRes.body.total).toBeGreaterThan(0);
   });
 });

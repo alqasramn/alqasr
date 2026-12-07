@@ -1,28 +1,27 @@
 import { Router } from 'express';
-import { query } from '../db/pool.js';
-import { requireAuth } from '../middleware/auth.js';
+import { query, queryOne } from '../db/pool.js';
+import { requireAuth, requireRole } from '../middleware/auth.js';
 import { asyncHandler } from '../utils/errors.js';
 
 const router = Router();
+router.use(requireAuth, requireRole('ADMIN'));
 
 router.get(
   '/',
-  requireAuth,
   asyncHandler(async (req, res) => {
     const userIdFilter = req.query.userId ? Number(req.query.userId) : null;
     const actionType = typeof req.query.actionType === 'string' ? req.query.actionType : null;
     const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
     const fromDate = typeof req.query.fromDate === 'string' ? req.query.fromDate : null;
     const toDate = typeof req.query.toDate === 'string' ? req.query.toDate : null;
-    const limit = Math.min(Number(req.query.limit || 100), 500);
+    const page = Math.max(1, Number(req.query.page || 1));
+    const limit = Math.min(Math.max(1, Number(req.query.limit || 25)), 100);
+    const offset = (page - 1) * limit;
 
     const conditions: string[] = [];
     const params: unknown[] = [];
 
-    if (req.user!.role === 'SALESMAN') {
-      params.push(req.user!.id);
-      conditions.push('user_id = ?');
-    } else if (userIdFilter && Number.isInteger(userIdFilter)) {
+    if (userIdFilter && Number.isInteger(userIdFilter)) {
       params.push(userIdFilter);
       conditions.push('user_id = ?');
     }
@@ -49,18 +48,29 @@ router.get(
     }
 
     const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
-    params.push(limit);
+
+    const countRow = await queryOne<{ total: number }>(
+      `SELECT COUNT(*) AS total FROM activity_logs ${where}`,
+      params
+    );
+    const total = Number(countRow?.total || 0);
 
     const logs = await query(
       `SELECT id, user_id, username, user_role, action_type, description, entity_type, entity_id, metadata, created_at
        FROM activity_logs
        ${where}
        ORDER BY created_at DESC, id DESC
-       LIMIT ?`,
-      params
+       LIMIT ? OFFSET ?`,
+      [...params, limit, offset]
     );
 
-    res.json({ logs });
+    res.json({
+      logs,
+      total,
+      page,
+      limit,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+    });
   })
 );
 

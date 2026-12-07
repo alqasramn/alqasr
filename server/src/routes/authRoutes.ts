@@ -30,6 +30,19 @@ const changePasswordSchema = z.object({
   newPassword: z.string().min(8, 'New password must be at least 8 characters').max(128),
 });
 
+function parseUnits(raw: unknown): string[] {
+  if (Array.isArray(raw)) return raw.map(String);
+  if (typeof raw === 'string') {
+    try {
+      const p = JSON.parse(raw);
+      if (Array.isArray(p)) return p.map(String);
+    } catch {
+      // fallback
+    }
+  }
+  return ['pcs', 'box', 'pack', 'dozen', 'ream', 'set', 'roll'];
+}
+
 router.post(
   '/login',
   loginLimiter,
@@ -96,10 +109,8 @@ router.post(
       maxAge: 12 * 60 * 60 * 1000,
     });
 
-    const shopSettings = await queryOne(
-      `SELECT shop_name, tagline, address, phone, email, gst_number, currency_symbol,
-              invoice_prefix, default_min_stock, max_salesman_discount_percent,
-              tax_rate_percent, receipt_footer
+    const settingsRow = await queryOne<Record<string, unknown>>(
+      `SELECT shop_name, address, phone, default_min_stock, currency_symbol, units_list, daily_count_reminder_time
        FROM shop_settings WHERE id = 1`
     );
 
@@ -113,7 +124,9 @@ router.post(
         phone: userRow.phone,
         role: userRow.role_name,
       },
-      shopSettings,
+      shopSettings: settingsRow
+        ? { ...settingsRow, units_list: parseUnits(settingsRow.units_list) }
+        : null,
     });
   })
 );
@@ -155,16 +168,16 @@ router.get(
       [req.user!.id]
     );
 
-    const shopSettings = await queryOne(
-      `SELECT shop_name, tagline, address, phone, email, gst_number, currency_symbol,
-              invoice_prefix, default_min_stock, max_salesman_discount_percent,
-              tax_rate_percent, receipt_footer
+    const settingsRow = await queryOne<Record<string, unknown>>(
+      `SELECT shop_name, address, phone, default_min_stock, currency_symbol, units_list, daily_count_reminder_time
        FROM shop_settings WHERE id = 1`
     );
 
     res.json({
       user: userRow ? { ...userRow, is_active: Boolean(userRow.is_active) } : null,
-      shopSettings,
+      shopSettings: settingsRow
+        ? { ...settingsRow, units_list: parseUnits(settingsRow.units_list) }
+        : null,
     });
   })
 );

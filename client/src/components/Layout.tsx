@@ -8,15 +8,13 @@ import {
   Boxes,
   ChevronLeft,
   ChevronRight,
-  FolderKanban,
-  History,
+  ClipboardCheck,
   LayoutDashboard,
   LogOut,
   Menu,
   Package,
-  Receipt,
   Settings,
-  ShoppingBag,
+  ShoppingCart,
   Store,
   UserCircle,
   Users,
@@ -35,27 +33,26 @@ interface NavItem {
 const ADMIN_NAV: NavItem[] = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/products', label: 'Products', icon: Package },
-  { to: '/categories', label: 'Categories', icon: FolderKanban },
-  { to: '/inventory', label: 'Inventory', icon: Boxes },
+  { to: '/stock-update', label: 'Stock Update', icon: Boxes },
+  { to: '/daily-count', label: 'Daily Count', icon: ClipboardCheck },
+  { to: '/needed-list', label: 'Needed List', icon: ShoppingCart },
   { to: '/stock-movements', label: 'Stock Movements', icon: ArrowLeftRight },
-  { to: '/pos', label: 'Sales & Billing', icon: Receipt },
-  { to: '/purchases', label: 'Purchases', icon: ShoppingBag },
-  { to: '/salesmen', label: 'Salesmen', icon: Users },
+  { to: '/staff', label: 'Staff', icon: Users },
   { to: '/reports', label: 'Reports', icon: BarChart3 },
   { to: '/notifications', label: 'Notifications', icon: Bell },
   { to: '/activity-logs', label: 'Activity Logs', icon: Activity },
   { to: '/settings', label: 'Settings', icon: Settings },
 ];
 
-const SALESMAN_NAV: NavItem[] = [
+const STAFF_NAV: NavItem[] = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/products', label: 'Products', icon: Package },
-  { to: '/inventory', label: 'Update Stock', icon: Boxes },
-  { to: '/pos', label: 'Sales & Billing', icon: Receipt },
-  { to: '/my-sales', label: 'My Sales', icon: History },
+  { to: '/stock-update', label: 'Stock Update', icon: Boxes },
+  { to: '/daily-count', label: 'Daily Count', icon: ClipboardCheck },
+  { to: '/needed-list', label: 'Needed List', icon: ShoppingCart },
   { to: '/stock-movements', label: 'My Stock History', icon: ArrowLeftRight },
   { to: '/notifications', label: 'Notifications', icon: Bell },
-  { to: '/profile', label: 'My Profile', icon: UserCircle },
+  { to: '/profile', label: 'Profile', icon: UserCircle },
 ];
 
 export function Layout() {
@@ -66,7 +63,7 @@ export function Layout() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  const navItems = user?.role === 'ADMIN' ? ADMIN_NAV : SALESMAN_NAV;
+  const navItems = user?.role === 'ADMIN' ? ADMIN_NAV : STAFF_NAV;
 
   useEffect(() => {
     setMobileOpen(false);
@@ -79,7 +76,7 @@ export function Layout() {
         const res = await api.get('/notifications?unread=true');
         if (active) setUnreadCount(res.data.unreadCount || 0);
       } catch {
-        // Ignore silent badge refresh error
+        // silent
       }
     };
     fetchUnread();
@@ -101,9 +98,9 @@ export function Layout() {
 
   const mobileBottomNav = [
     navItems[0],
-    navItems.find((n) => n.to === '/pos')!,
-    navItems.find((n) => n.to === '/inventory')!,
-    navItems.find((n) => n.to === '/products')!,
+    navItems.find((n) => n.to === '/stock-update')!,
+    navItems.find((n) => n.to === '/daily-count')!,
+    navItems.find((n) => n.to === '/needed-list')!,
   ].filter(Boolean);
 
   return (
@@ -125,7 +122,7 @@ export function Layout() {
                   {shopSettings?.shop_name || 'AL QASR'}
                 </span>
                 <span className="text-[10px] uppercase tracking-widest text-blue-200 block truncate">
-                  Stationery ERP
+                  Stock Control
                 </span>
               </div>
             )}
@@ -231,9 +228,7 @@ export function Layout() {
                     end={item.end}
                     className={({ isActive }) =>
                       `flex items-center gap-3 px-3 py-3 rounded-lg text-sm font-medium ${
-                        isActive
-                          ? 'bg-[#2563EB] text-white'
-                          : 'text-blue-100 hover:bg-white/10'
+                        isActive ? 'bg-[#2563EB] text-white' : 'text-blue-100 hover:bg-white/10'
                       }`
                     }
                   >
@@ -269,7 +264,6 @@ export function Layout() {
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0 pb-16 lg:pb-0">
-        {/* Top Bar */}
         <header className="no-print sticky top-0 z-30 h-16 bg-white border-b border-slate-200 px-3 sm:px-6 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
@@ -285,18 +279,18 @@ export function Layout() {
                 {currentNav?.label || 'AL QASR'}
               </h1>
               <p className="hidden sm:block text-xs text-slate-500 truncate">
-                {shopSettings?.tagline || 'Stationery Shop Management System'}
+                Stationery Stock Updation &amp; Replenishment System
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
             <Link
-              to="/pos"
+              to="/stock-update"
               className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-semibold shadow-xs transition-colors"
             >
-              <Receipt className="w-3.5 h-3.5" />
-              <span>New Sale</span>
+              <Boxes className="w-3.5 h-3.5" />
+              <span>Update Stock</span>
             </Link>
 
             <Link
@@ -329,7 +323,6 @@ export function Layout() {
           </div>
         </header>
 
-        {/* Page Body */}
         <main className="flex-1 p-3 sm:p-5 lg:p-6 max-w-[1600px] w-full mx-auto">
           <Outlet />
         </main>
@@ -339,6 +332,14 @@ export function Layout() {
       <nav className="no-print lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-slate-200 flex items-center justify-around h-16 px-1">
         {mobileBottomNav.map((item) => {
           const Icon = item.icon;
+          const shortLabel =
+            item.label === 'Stock Update'
+              ? 'Stock'
+              : item.label === 'Daily Count'
+                ? 'Count'
+                : item.label === 'Needed List'
+                  ? 'Needed'
+                  : item.label;
           return (
             <NavLink
               key={item.to}
@@ -351,9 +352,7 @@ export function Layout() {
               }
             >
               <Icon className="w-5 h-5" />
-              <span className="truncate max-w-[64px]">
-                {item.label.replace(' & Billing', '').replace('Update ', '')}
-              </span>
+              <span className="truncate max-w-[64px]">{shortLabel}</span>
             </NavLink>
           );
         })}

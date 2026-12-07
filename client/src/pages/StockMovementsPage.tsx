@@ -6,43 +6,64 @@ import { StatusBadge } from '../components/StatusBadge';
 import { useAuth } from '../context/AuthContext';
 import { api, getApiErrorMessage } from '../lib/api';
 import { formatDateTime } from '../lib/format';
-import { StockMovement } from '../types';
+import { Product, StaffAccount, StockMovement } from '../types';
 
 export function StockMovementsPage() {
   const { user } = useAuth();
+  const isAdmin = user?.role === 'ADMIN';
+
   const [movements, setMovements] = useState<StockMovement[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [staffList, setStaffList] = useState<StaffAccount[]>([]);
   const [loading, setLoading] = useState(true);
+
+  const [productId, setProductId] = useState('');
   const [movementType, setMovementType] = useState('ALL');
+  const [userId, setUserId] = useState('');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
+
+  useEffect(() => {
+    api
+      .get('/products', { params: { includeInactive: isAdmin ? 'true' : undefined } })
+      .then((res) => setProducts(res.data.products))
+      .catch(() => {});
+
+    if (isAdmin) {
+      api
+        .get('/users/staff')
+        .then((res) => setStaffList(res.data.staff))
+        .catch(() => {});
+    }
+  }, [isAdmin]);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
       const res = await api.get('/stock/movements', {
         params: {
+          productId: productId || undefined,
           movementType: movementType !== 'ALL' ? movementType : undefined,
+          userId: isAdmin && userId ? userId : undefined,
           fromDate: fromDate || undefined,
           toDate: toDate || undefined,
         },
       });
       setMovements(res.data.movements);
     } catch (err) {
-      toast.error(getApiErrorMessage(err, 'Failed to load stock movement history'));
+      toast.error(getApiErrorMessage(err, 'Failed to load stock movements'));
     } finally {
       setLoading(false);
     }
-  }, [movementType, fromDate, toDate]);
+  }, [productId, movementType, isAdmin, userId, fromDate, toDate]);
 
   useEffect(() => {
     load();
   }, [load]);
 
   const badgeVariant = (type: StockMovement['movement_type']) => {
-    if (type === 'STOCK_IN' || type === 'PURCHASE' || type === 'RETURN' || type === 'INITIAL') {
-      return 'success';
-    }
-    if (type === 'SALE' || type === 'STOCK_OUT') return 'danger';
+    if (type === 'STOCK_IN') return 'success';
+    if (type === 'STOCK_OUT') return 'danger';
     return 'warning';
   };
 
@@ -50,30 +71,56 @@ export function StockMovementsPage() {
     <div className="space-y-5">
       <div>
         <h2 className="text-xl font-bold text-[#172554]">
-          {user?.role === 'ADMIN' ? 'Complete Stock Movement Ledger' : 'My Stock Update History'}
+          {isAdmin ? 'Stock Movements Ledger' : 'My Stock History'}
         </h2>
         <p className="text-xs sm:text-sm text-slate-500">
-          {user?.role === 'ADMIN'
-            ? 'Permanent audit trail of every stock addition, sale deduction, return, and adjustment.'
-            : 'Permanent log of stock additions, deductions, and adjustments submitted by you.'}
+          {isAdmin
+            ? 'Complete ledger of every Stock In, Stock Out, and Adjustment (including Daily Count updates).'
+            : 'Permanent log of your own Stock In, Stock Out, and Adjustment updates.'}
         </p>
       </div>
 
       {/* Filters */}
-      <div className="bg-white rounded-xl border border-slate-200 p-3.5 sm:p-4 shadow-sm grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div className="bg-white rounded-xl border border-slate-200 p-3.5 sm:p-4 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        <select
+          value={productId}
+          onChange={(e) => setProductId(e.target.value)}
+          className="px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
+        >
+          <option value="">All Products</option>
+          {products.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+
         <select
           value={movementType}
           onChange={(e) => setMovementType(e.target.value)}
           className="px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
         >
-          <option value="ALL">All Movement Types</option>
+          <option value="ALL">All Types</option>
           <option value="STOCK_IN">Stock In</option>
           <option value="STOCK_OUT">Stock Out</option>
           <option value="ADJUSTMENT">Adjustment</option>
-          <option value="SALE">POS Sale</option>
-          <option value="RETURN">Return</option>
-          <option value="PURCHASE">Purchase</option>
         </select>
+
+        {isAdmin && (
+          <select
+            value={userId}
+            onChange={(e) => setUserId(e.target.value)}
+            className="px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
+          >
+            <option value="">All Users</option>
+            <option value={user?.id}>Owner ({user?.name})</option>
+            {staffList.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name} (@{s.username})
+              </option>
+            ))}
+          </select>
+        )}
 
         <input
           type="date"
@@ -93,13 +140,13 @@ export function StockMovementsPage() {
 
       {loading ? (
         <div className="bg-white rounded-xl border border-slate-200 p-8 text-center text-sm text-slate-500">
-          Loading stock ledger...
+          Loading stock movements...
         </div>
       ) : movements.length === 0 ? (
         <EmptyState
           icon={ArrowLeftRight}
           title="No stock movements found"
-          description="Stock updates, purchases, and sales will appear here automatically."
+          description="Stock In, Stock Out, and Adjustment updates will appear here automatically."
         />
       ) : (
         <>
@@ -108,13 +155,14 @@ export function StockMovementsPage() {
             {movements.map((m) => (
               <div key={m.id} className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm space-y-2">
                 <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="text-sm font-bold text-slate-900">{m.product_name}</p>
-                    <p className="text-xs font-mono text-slate-500">{m.product_code}</p>
-                  </div>
+                  <p className="text-sm font-bold text-slate-900">{m.product_name}</p>
                   <StatusBadge variant={badgeVariant(m.movement_type)}>{m.movement_type}</StatusBadge>
                 </div>
-                <p className="text-xs text-slate-700">{m.reason}</p>
+                <p className="text-xs text-slate-700">
+                  {m.reason}
+                  {m.supplier_name ? ` · Supplier: ${m.supplier_name}` : ''}
+                </p>
+                {m.notes && <p className="text-xs text-slate-500">{m.notes}</p>}
                 <div className="flex items-center justify-between text-xs pt-2 border-t border-slate-100">
                   <span className="text-slate-500">
                     {m.previous_quantity} → <strong>{m.new_quantity}</strong> (
@@ -138,10 +186,10 @@ export function StockMovementsPage() {
                     <th className="py-3.5 px-4">Date &amp; Time</th>
                     <th className="py-3.5 px-4">Product</th>
                     <th className="py-3.5 px-4">Type</th>
-                    <th className="py-3.5 px-4 text-right">Prev</th>
+                    <th className="py-3.5 px-4 text-right">Before</th>
                     <th className="py-3.5 px-4 text-right">Change</th>
-                    <th className="py-3.5 px-4 text-right">New</th>
-                    <th className="py-3.5 px-4">Reason / Notes</th>
+                    <th className="py-3.5 px-4 text-right">After</th>
+                    <th className="py-3.5 px-4">Reason / Supplier / Note</th>
                     <th className="py-3.5 px-4">By</th>
                   </tr>
                 </thead>
@@ -151,10 +199,7 @@ export function StockMovementsPage() {
                       <td className="py-3 px-4 text-xs text-slate-500 whitespace-nowrap">
                         {formatDateTime(m.created_at)}
                       </td>
-                      <td className="py-3 px-4">
-                        <p className="font-semibold text-slate-900">{m.product_name}</p>
-                        <p className="text-xs font-mono text-slate-400">{m.product_code}</p>
-                      </td>
+                      <td className="py-3 px-4 font-semibold text-slate-900">{m.product_name}</td>
                       <td className="py-3 px-4">
                         <StatusBadge variant={badgeVariant(m.movement_type)}>{m.movement_type}</StatusBadge>
                       </td>
@@ -167,8 +212,11 @@ export function StockMovementsPage() {
                         {m.quantity_changed >= 0 ? `+${m.quantity_changed}` : m.quantity_changed}
                       </td>
                       <td className="py-3 px-4 text-right font-bold text-[#172554]">{m.new_quantity}</td>
-                      <td className="py-3 px-4 text-xs text-slate-700 max-w-[240px]">
+                      <td className="py-3 px-4 text-xs text-slate-700 max-w-[260px]">
                         <p className="font-medium">{m.reason}</p>
+                        {m.supplier_name && (
+                          <p className="text-slate-500">Supplier: {m.supplier_name}</p>
+                        )}
                         {m.notes && <p className="text-slate-400 truncate">{m.notes}</p>}
                       </td>
                       <td className="py-3 px-4 text-xs text-slate-600 whitespace-nowrap">

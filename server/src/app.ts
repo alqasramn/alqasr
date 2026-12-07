@@ -8,13 +8,12 @@ import { env } from './config/env.js';
 import { query } from './db/pool.js';
 import activityRoutes from './routes/activityRoutes.js';
 import authRoutes from './routes/authRoutes.js';
-import categoryRoutes from './routes/categoryRoutes.js';
+import dailyCountRoutes from './routes/dailyCountRoutes.js';
 import dashboardRoutes from './routes/dashboardRoutes.js';
+import neededListRoutes from './routes/neededListRoutes.js';
 import notificationRoutes from './routes/notificationRoutes.js';
 import productRoutes from './routes/productRoutes.js';
-import purchaseRoutes from './routes/purchaseRoutes.js';
 import reportRoutes from './routes/reportRoutes.js';
-import salesRoutes from './routes/salesRoutes.js';
 import settingsRoutes from './routes/settingsRoutes.js';
 import stockRoutes from './routes/stockRoutes.js';
 import userRoutes from './routes/userRoutes.js';
@@ -77,7 +76,7 @@ export function createApp() {
       await query('SELECT 1 AS ok');
       res.json({
         status: 'ok',
-        service: 'AL QASR API',
+        service: 'AL QASR Stock Management API',
         database: 'TiDB',
         timestamp: new Date().toISOString(),
       });
@@ -87,11 +86,10 @@ export function createApp() {
   });
 
   app.use('/api/auth', authRoutes);
-  app.use('/api/categories', categoryRoutes);
   app.use('/api/products', productRoutes);
   app.use('/api/stock', stockRoutes);
-  app.use('/api/sales', salesRoutes);
-  app.use('/api/purchases', purchaseRoutes);
+  app.use('/api/daily-counts', dailyCountRoutes);
+  app.use('/api/needed-list', neededListRoutes);
   app.use('/api/users', userRoutes);
   app.use('/api/dashboard', dashboardRoutes);
   app.use('/api/reports', reportRoutes);

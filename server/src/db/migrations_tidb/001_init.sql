@@ -1,4 +1,4 @@
--- AL QASR Complete Stationery Shop Management System (TiDB / MySQL-compatible Schema)
+-- AL QASR Stock Updation System Schema (TiDB / MySQL-compatible)
 
 CREATE TABLE IF NOT EXISTS schema_migrations (
   id INT AUTO_INCREMENT PRIMARY KEY,
@@ -30,105 +30,23 @@ CREATE TABLE IF NOT EXISTS users (
   INDEX idx_users_username (username)
 );
 
-CREATE TABLE IF NOT EXISTS categories (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  name VARCHAR(120) NOT NULL UNIQUE,
-  description TEXT,
-  is_active TINYINT(1) NOT NULL DEFAULT 1,
-  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
-);
-
 CREATE TABLE IF NOT EXISTS products (
   id INT AUTO_INCREMENT PRIMARY KEY,
-  category_id INT NOT NULL,
-  name VARCHAR(200) NOT NULL,
-  product_code VARCHAR(60) NOT NULL UNIQUE,
-  barcode VARCHAR(100) UNIQUE,
-  brand VARCHAR(120),
-  description TEXT,
-  unit VARCHAR(40) NOT NULL DEFAULT 'Piece',
-  purchase_price DECIMAL(12, 2) NOT NULL,
+  name VARCHAR(200) NOT NULL UNIQUE,
+  unit VARCHAR(40) NOT NULL DEFAULT 'pcs',
   selling_price DECIMAL(12, 2) NOT NULL,
   stock_quantity INT NOT NULL DEFAULT 0,
   min_stock_alert INT NOT NULL DEFAULT 10,
+  required_stock INT NOT NULL DEFAULT 25,
   image_url TEXT,
   is_active TINYINT(1) NOT NULL DEFAULT 1,
   created_by INT NULL,
   created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
-  CONSTRAINT fk_products_category FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE RESTRICT,
   CONSTRAINT fk_products_created_by FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL,
-  INDEX idx_products_category (category_id),
   INDEX idx_products_name (name),
   INDEX idx_products_active (is_active),
   INDEX idx_products_stock (stock_quantity, min_stock_alert)
-);
-
-CREATE TABLE IF NOT EXISTS suppliers (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  name VARCHAR(160) NOT NULL,
-  phone VARCHAR(40),
-  email VARCHAR(150),
-  address TEXT,
-  notes TEXT,
-  is_active TINYINT(1) NOT NULL DEFAULT 1,
-  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)
-);
-
-CREATE TABLE IF NOT EXISTS customers (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  name VARCHAR(160) NOT NULL,
-  phone VARCHAR(40),
-  email VARCHAR(150),
-  address TEXT,
-  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
-  INDEX idx_customers_phone (phone)
-);
-
-CREATE TABLE IF NOT EXISTS purchases (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  purchase_number VARCHAR(60) NOT NULL UNIQUE,
-  supplier_id INT NULL,
-  supplier_name VARCHAR(160),
-  invoice_ref VARCHAR(100),
-  total_amount DECIMAL(12, 2) NOT NULL DEFAULT 0,
-  notes TEXT,
-  created_by INT NOT NULL,
-  purchase_date DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
-  CONSTRAINT fk_purchases_supplier FOREIGN KEY (supplier_id) REFERENCES suppliers(id) ON DELETE SET NULL,
-  CONSTRAINT fk_purchases_user FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE RESTRICT,
-  INDEX idx_purchases_date (purchase_date)
-);
-
-CREATE TABLE IF NOT EXISTS purchase_items (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  purchase_id INT NOT NULL,
-  product_id INT NOT NULL,
-  quantity INT NOT NULL,
-  unit_cost DECIMAL(12, 2) NOT NULL,
-  line_total DECIMAL(12, 2) NOT NULL,
-  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  CONSTRAINT fk_purchase_items_purchase FOREIGN KEY (purchase_id) REFERENCES purchases(id) ON DELETE CASCADE,
-  CONSTRAINT fk_purchase_items_product FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE RESTRICT,
-  INDEX idx_purchase_items_product (product_id)
-);
-
-CREATE TABLE IF NOT EXISTS inventory_cost_layers (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  product_id INT NOT NULL,
-  source_type VARCHAR(30) NOT NULL,
-  source_id INT NULL,
-  unit_cost DECIMAL(12, 2) NOT NULL,
-  original_quantity INT NOT NULL,
-  remaining_quantity INT NOT NULL,
-  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  CONSTRAINT fk_cost_layers_product FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE RESTRICT,
-  INDEX idx_cost_layers_product_rem (product_id, remaining_quantity, created_at)
 );
 
 CREATE TABLE IF NOT EXISTS stock_movements (
@@ -138,10 +56,8 @@ CREATE TABLE IF NOT EXISTS stock_movements (
   quantity_changed INT NOT NULL,
   new_quantity INT NOT NULL,
   movement_type VARCHAR(30) NOT NULL,
-  reason VARCHAR(255) NOT NULL,
-  reference_type VARCHAR(50),
-  reference_id VARCHAR(100),
-  supplier_info VARCHAR(200),
+  reason VARCHAR(255) NOT NULL DEFAULT '',
+  supplier_name VARCHAR(200) NULL,
   notes TEXT,
   user_id INT NOT NULL,
   user_role VARCHAR(30) NOT NULL,
@@ -149,97 +65,39 @@ CREATE TABLE IF NOT EXISTS stock_movements (
   CONSTRAINT fk_stock_movements_product FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE RESTRICT,
   CONSTRAINT fk_stock_movements_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE RESTRICT,
   INDEX idx_stock_movements_product (product_id),
+  INDEX idx_stock_movements_created (created_at),
   INDEX idx_stock_movements_user (user_id),
-  INDEX idx_stock_movements_created (created_at)
+  INDEX idx_stock_movements_type (movement_type)
 );
 
-CREATE TABLE IF NOT EXISTS sales (
+CREATE TABLE IF NOT EXISTS daily_counts (
   id INT AUTO_INCREMENT PRIMARY KEY,
-  invoice_number VARCHAR(60) NOT NULL UNIQUE,
-  salesman_id INT NOT NULL,
-  customer_id INT NULL,
-  customer_name VARCHAR(160),
-  customer_phone VARCHAR(40),
-  subtotal DECIMAL(12, 2) NOT NULL,
-  discount_amount DECIMAL(12, 2) NOT NULL DEFAULT 0,
-  discount_percent DECIMAL(5, 2) NOT NULL DEFAULT 0,
-  tax_amount DECIMAL(12, 2) NOT NULL DEFAULT 0,
-  total_amount DECIMAL(12, 2) NOT NULL,
-  total_cost DECIMAL(12, 2) NOT NULL DEFAULT 0,
-  payment_method VARCHAR(20) NOT NULL,
-  payment_reference VARCHAR(120),
-  status VARCHAR(30) NOT NULL DEFAULT 'COMPLETED',
-  notes TEXT,
+  count_date DATE NOT NULL UNIQUE,
+  status VARCHAR(20) NOT NULL DEFAULT 'DRAFT',
+  counted_by INT NOT NULL,
+  submitted_at DATETIME(3) NULL,
+  reopened_by INT NULL,
+  reopened_at DATETIME(3) NULL,
   created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
-  CONSTRAINT fk_sales_salesman FOREIGN KEY (salesman_id) REFERENCES users(id) ON DELETE RESTRICT,
-  CONSTRAINT fk_sales_customer FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE SET NULL,
-  INDEX idx_sales_salesman (salesman_id),
-  INDEX idx_sales_created (created_at),
-  INDEX idx_sales_invoice (invoice_number)
+  CONSTRAINT fk_daily_counts_counted_by FOREIGN KEY (counted_by) REFERENCES users(id) ON DELETE RESTRICT,
+  CONSTRAINT fk_daily_counts_reopened_by FOREIGN KEY (reopened_by) REFERENCES users(id) ON DELETE SET NULL,
+  INDEX idx_daily_counts_date (count_date),
+  INDEX idx_daily_counts_user (counted_by)
 );
 
-CREATE TABLE IF NOT EXISTS sale_items (
+CREATE TABLE IF NOT EXISTS daily_count_items (
   id INT AUTO_INCREMENT PRIMARY KEY,
-  sale_id INT NOT NULL,
+  count_id INT NOT NULL,
   product_id INT NOT NULL,
-  product_name VARCHAR(200) NOT NULL,
-  product_code VARCHAR(60) NOT NULL,
-  quantity INT NOT NULL,
-  returned_quantity INT NOT NULL DEFAULT 0,
-  unit_price DECIMAL(12, 2) NOT NULL,
-  unit_cost DECIMAL(12, 2) NOT NULL DEFAULT 0,
-  discount_amount DECIMAL(12, 2) NOT NULL DEFAULT 0,
-  line_total DECIMAL(12, 2) NOT NULL,
-  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  CONSTRAINT fk_sale_items_sale FOREIGN KEY (sale_id) REFERENCES sales(id) ON DELETE CASCADE,
-  CONSTRAINT fk_sale_items_product FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE RESTRICT,
-  INDEX idx_sale_items_sale (sale_id),
-  INDEX idx_sale_items_product (product_id)
-);
-
-CREATE TABLE IF NOT EXISTS returns (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  return_number VARCHAR(60) NOT NULL UNIQUE,
-  sale_id INT NOT NULL,
-  processed_by INT NOT NULL,
-  reason VARCHAR(255) NOT NULL,
-  refund_method VARCHAR(20) NOT NULL,
-  total_refund_amount DECIMAL(12, 2) NOT NULL,
-  restock_items TINYINT(1) NOT NULL DEFAULT 1,
-  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  CONSTRAINT fk_returns_sale FOREIGN KEY (sale_id) REFERENCES sales(id) ON DELETE RESTRICT,
-  CONSTRAINT fk_returns_user FOREIGN KEY (processed_by) REFERENCES users(id) ON DELETE RESTRICT,
-  INDEX idx_returns_sale (sale_id)
-);
-
-CREATE TABLE IF NOT EXISTS return_items (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  return_id INT NOT NULL,
-  sale_item_id INT NOT NULL,
-  product_id INT NOT NULL,
-  quantity INT NOT NULL,
-  unit_price DECIMAL(12, 2) NOT NULL,
-  refund_amount DECIMAL(12, 2) NOT NULL,
-  restocked TINYINT(1) NOT NULL DEFAULT 1,
-  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  CONSTRAINT fk_return_items_return FOREIGN KEY (return_id) REFERENCES returns(id) ON DELETE CASCADE,
-  CONSTRAINT fk_return_items_sale_item FOREIGN KEY (sale_item_id) REFERENCES sale_items(id) ON DELETE RESTRICT,
-  CONSTRAINT fk_return_items_product FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE RESTRICT
-);
-
-CREATE TABLE IF NOT EXISTS expenses (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  title VARCHAR(180) NOT NULL,
-  category VARCHAR(80) NOT NULL DEFAULT 'General',
-  amount DECIMAL(12, 2) NOT NULL,
-  expense_date DATE NOT NULL,
-  notes TEXT,
-  created_by INT NOT NULL,
-  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
-  CONSTRAINT fk_expenses_user FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE RESTRICT,
-  INDEX idx_expenses_date (expense_date)
+  system_quantity INT NOT NULL,
+  counted_quantity INT NULL,
+  difference INT NOT NULL DEFAULT 0,
+  UNIQUE KEY uq_daily_count_product (count_id, product_id),
+  CONSTRAINT fk_dci_count FOREIGN KEY (count_id) REFERENCES daily_counts(id) ON DELETE CASCADE,
+  CONSTRAINT fk_dci_product FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE RESTRICT,
+  INDEX idx_dci_count (count_id),
+  INDEX idx_dci_product (product_id)
 );
 
 CREATE TABLE IF NOT EXISTS notifications (
@@ -254,12 +112,14 @@ CREATE TABLE IF NOT EXISTS notifications (
   target_role VARCHAR(20) NOT NULL DEFAULT 'ALL',
   is_resolved TINYINT(1) NOT NULL DEFAULT 0,
   resolved_at DATETIME(3) NULL,
+  reminder_date DATE NULL,
   created_by INT NULL,
   created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   CONSTRAINT fk_notifications_product FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
   CONSTRAINT fk_notifications_user FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL,
   INDEX idx_notifications_created (created_at),
-  INDEX idx_notifications_unresolved_product (product_id, type, is_resolved)
+  INDEX idx_notifications_unresolved_product (product_id, type, is_resolved),
+  INDEX idx_notifications_reminder_date (type, reminder_date)
 );
 
 CREATE TABLE IF NOT EXISTS notification_reads (
@@ -292,18 +152,12 @@ CREATE TABLE IF NOT EXISTS activity_logs (
 CREATE TABLE IF NOT EXISTS shop_settings (
   id INT PRIMARY KEY,
   shop_name VARCHAR(160) NOT NULL DEFAULT 'AL QASR',
-  tagline VARCHAR(255) NOT NULL DEFAULT 'Complete Stationery & Office Supplies',
   address TEXT,
   phone VARCHAR(40) NOT NULL DEFAULT '+91 98765 43210',
-  email VARCHAR(150) NOT NULL DEFAULT 'contact@alqasrstationery.com',
-  gst_number VARCHAR(50) NOT NULL DEFAULT '',
-  currency_symbol VARCHAR(10) NOT NULL DEFAULT '₹',
-  invoice_prefix VARCHAR(20) NOT NULL DEFAULT 'AQ',
   default_min_stock INT NOT NULL DEFAULT 10,
-  max_salesman_discount_percent DECIMAL(5, 2) NOT NULL DEFAULT 15,
-  tax_rate_percent DECIMAL(5, 2) NOT NULL DEFAULT 0,
-  receipt_footer TEXT,
-  whatsapp_webhook_url TEXT,
+  currency_symbol VARCHAR(10) NOT NULL DEFAULT '₹',
+  units_list JSON NULL,
+  daily_count_reminder_time VARCHAR(5) NOT NULL DEFAULT '18:00',
   updated_by INT NULL,
   updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
   CONSTRAINT fk_settings_user FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE SET NULL

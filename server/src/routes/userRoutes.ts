@@ -9,7 +9,7 @@ import { AppError, asyncHandler } from '../utils/errors.js';
 
 const router = Router();
 
-const createSalesmanSchema = z.object({
+const createStaffSchema = z.object({
   name: z.string().trim().min(2, 'Full name is required').max(120),
   username: z
     .string()
@@ -22,7 +22,7 @@ const createSalesmanSchema = z.object({
   phone: z.string().trim().max(30).optional().nullable(),
 });
 
-const updateSalesmanSchema = z.object({
+const updateStaffSchema = z.object({
   name: z.string().trim().min(2).max(120).optional(),
   email: z.string().trim().email().optional().nullable().or(z.literal('')),
   phone: z.string().trim().max(30).optional().nullable(),
@@ -35,52 +35,30 @@ const resetPasswordSchema = z.object({
 router.use(requireAuth, requireRole('ADMIN'));
 
 router.get(
-  '/salesmen',
+  '/staff',
   asyncHandler(async (_req, res) => {
     const rows = await query<Record<string, unknown>>(
       `SELECT u.id, u.name, u.username, u.email, u.phone, u.is_active, u.last_login_at, u.created_at,
-              COALESCE((
-                SELECT SUM(s.total_amount)
-                FROM sales s
-                WHERE s.salesman_id = u.id AND DATE(s.created_at) = CURDATE()
-              ), 0) AS today_sales_amount,
-              COALESCE((
-                SELECT COUNT(*)
-                FROM sales s
-                WHERE s.salesman_id = u.id AND DATE(s.created_at) = CURDATE()
-              ), 0) AS today_transactions,
-              COALESCE((
-                SELECT SUM(s.total_amount)
-                FROM sales s
-                WHERE s.salesman_id = u.id
-              ), 0) AS total_sales_amount,
-              COALESCE((
-                SELECT COUNT(*)
-                FROM sales s
-                WHERE s.salesman_id = u.id
-              ), 0) AS total_transactions,
-              COALESCE((
-                SELECT COUNT(*)
-                FROM stock_movements sm
-                WHERE sm.user_id = u.id
-              ), 0) AS stock_updates_count
+              COALESCE((SELECT COUNT(*) FROM stock_movements sm WHERE sm.user_id = u.id), 0) AS stock_updates_count,
+              COALESCE((SELECT COUNT(*) FROM stock_movements sm WHERE sm.user_id = u.id AND DATE(sm.created_at) = CURDATE()), 0) AS today_updates_count,
+              COALESCE((SELECT COUNT(*) FROM daily_counts dc WHERE dc.counted_by = u.id AND dc.status = 'SUBMITTED'), 0) AS daily_counts_done
        FROM users u
        JOIN roles r ON r.id = u.role_id
-       WHERE r.name = 'SALESMAN'
+       WHERE r.name = 'STAFF'
        ORDER BY u.created_at DESC`
     );
 
     res.json({
-      salesmen: rows.map((r) => ({ ...r, is_active: Boolean(r.is_active) })),
+      staff: rows.map((r) => ({ ...r, is_active: Boolean(r.is_active) })),
     });
   })
 );
 
 router.post(
-  '/salesmen',
-  validateBody(createSalesmanSchema),
+  '/staff',
+  validateBody(createStaffSchema),
   asyncHandler(async (req, res) => {
-    const data = req.body as z.infer<typeof createSalesmanSchema>;
+    const data = req.body as z.infer<typeof createStaffSchema>;
 
     const dupUser = await queryOne('SELECT id FROM users WHERE LOWER(username) = LOWER(?)', [
       data.username,
@@ -97,8 +75,8 @@ router.post(
       }
     }
 
-    const roleRow = await queryOne<{ id: number }>("SELECT id FROM roles WHERE name = 'SALESMAN'");
-    if (!roleRow) throw new AppError(500, 'SALESMAN role not configured');
+    const roleRow = await queryOne<{ id: number }>("SELECT id FROM roles WHERE name = 'STAFF'");
+    if (!roleRow) throw new AppError(500, 'STAFF role not configured');
 
     const hash = await bcrypt.hash(data.password, 10);
     const insertRes = await execute(
@@ -107,7 +85,7 @@ router.post(
       [roleRow.id, data.name, data.username, email, data.phone || null, hash]
     );
 
-    const salesman = (await queryOne<Record<string, unknown>>(
+    const staffMember = (await queryOne<Record<string, unknown>>(
       `SELECT id, name, username, email, phone, is_active, created_at FROM users WHERE id = ?`,
       [insertRes.insertId]
     ))!;
@@ -116,30 +94,32 @@ router.post(
       userId: req.user!.id,
       username: req.user!.username,
       userRole: req.user!.role,
-      actionType: 'SALESMAN_CREATED',
-      description: `Created salesman account "${salesman.name}" (@${salesman.username})`,
+      actionType: 'STAFF_CREATED',
+      description: `Created staff account "${staffMember.name}" (@${staffMember.username})`,
       entityType: 'USER',
       entityId: insertRes.insertId,
       ipAddress: req.ip,
     });
 
-    res.status(201).json({ salesman: { ...salesman, is_active: Boolean(salesman.is_active) } });
+    res.status(201).json({
+      staff: { ...staffMember, is_active: Boolean(staffMember.is_active) },
+    });
   })
 );
 
 router.patch(
-  '/salesmen/:id',
-  validateBody(updateSalesmanSchema),
+  '/staff/:id',
+  validateBody(updateStaffSchema),
   asyncHandler(async (req, res) => {
     const id = Number(req.params.id);
-    if (!Number.isInteger(id)) throw new AppError(400, 'Invalid salesman ID');
-    const data = req.body as z.infer<typeof updateSalesmanSchema>;
+    if (!Number.isInteger(id)) throw new AppError(400, 'Invalid staff ID');
+    const data = req.body as z.infer<typeof updateStaffSchema>;
 
     const existing = await queryOne<Record<string, unknown>>(
-      `SELECT u.* FROM users u JOIN roles r ON r.id = u.role_id WHERE u.id = ? AND r.name = 'SALESMAN'`,
+      `SELECT u.* FROM users u JOIN roles r ON r.id = u.role_id WHERE u.id = ? AND r.name = 'STAFF'`,
       [id]
     );
-    if (!existing) throw new AppError(404, 'Salesman account not found');
+    if (!existing) throw new AppError(404, 'Staff account not found');
 
     const nextEmail =
       data.email !== undefined ? data.email?.trim() || null : (existing.email as string | null);
@@ -168,32 +148,32 @@ router.patch(
       userId: req.user!.id,
       username: req.user!.username,
       userRole: req.user!.role,
-      actionType: 'SALESMAN_UPDATED',
-      description: `Updated details for salesman @${updated.username}`,
+      actionType: 'STAFF_UPDATED',
+      description: `Updated details for staff @${updated.username}`,
       entityType: 'USER',
       entityId: id,
       ipAddress: req.ip,
     });
 
-    res.json({ salesman: { ...updated, is_active: Boolean(updated.is_active) } });
+    res.json({ staff: { ...updated, is_active: Boolean(updated.is_active) } });
   })
 );
 
 router.patch(
-  '/salesmen/:id/status',
+  '/staff/:id/status',
   asyncHandler(async (req, res) => {
     const id = Number(req.params.id);
-    if (!Number.isInteger(id)) throw new AppError(400, 'Invalid salesman ID');
+    if (!Number.isInteger(id)) throw new AppError(400, 'Invalid staff ID');
 
     const schema = z.object({ isActive: z.boolean() });
     const parsed = schema.safeParse(req.body);
     if (!parsed.success) throw new AppError(400, 'isActive boolean is required');
 
     const existing = await queryOne<{ id: number; username: string }>(
-      `SELECT u.id, u.username FROM users u JOIN roles r ON r.id = u.role_id WHERE u.id = ? AND r.name = 'SALESMAN'`,
+      `SELECT u.id, u.username FROM users u JOIN roles r ON r.id = u.role_id WHERE u.id = ? AND r.name = 'STAFF'`,
       [id]
     );
-    if (!existing) throw new AppError(404, 'Salesman account not found');
+    if (!existing) throw new AppError(404, 'Staff account not found');
 
     await execute('UPDATE users SET is_active = ?, updated_at = NOW() WHERE id = ?', [
       parsed.data.isActive ? 1 : 0,
@@ -209,29 +189,29 @@ router.patch(
       userId: req.user!.id,
       username: req.user!.username,
       userRole: req.user!.role,
-      actionType: s.is_active ? 'SALESMAN_ACTIVATED' : 'SALESMAN_DEACTIVATED',
-      description: `${s.is_active ? 'Activated' : 'Deactivated'} salesman account @${s.username}`,
+      actionType: s.is_active ? 'STAFF_ACTIVATED' : 'STAFF_DEACTIVATED',
+      description: `${s.is_active ? 'Activated' : 'Deactivated'} staff account @${s.username}`,
       entityType: 'USER',
       entityId: id,
       ipAddress: req.ip,
     });
 
-    res.json({ salesman: { ...s, is_active: Boolean(s.is_active) } });
+    res.json({ staff: { ...s, is_active: Boolean(s.is_active) } });
   })
 );
 
 router.post(
-  '/salesmen/:id/reset-password',
+  '/staff/:id/reset-password',
   validateBody(resetPasswordSchema),
   asyncHandler(async (req, res) => {
     const id = Number(req.params.id);
-    if (!Number.isInteger(id)) throw new AppError(400, 'Invalid salesman ID');
+    if (!Number.isInteger(id)) throw new AppError(400, 'Invalid staff ID');
 
     const existing = await queryOne<{ id: number; username: string }>(
-      `SELECT u.id, u.username FROM users u JOIN roles r ON r.id = u.role_id WHERE u.id = ? AND r.name = 'SALESMAN'`,
+      `SELECT u.id, u.username FROM users u JOIN roles r ON r.id = u.role_id WHERE u.id = ? AND r.name = 'STAFF'`,
       [id]
     );
-    if (!existing) throw new AppError(404, 'Salesman account not found');
+    if (!existing) throw new AppError(404, 'Staff account not found');
 
     const { newPassword } = req.body as z.infer<typeof resetPasswordSchema>;
     const hash = await bcrypt.hash(newPassword, 10);
@@ -242,68 +222,57 @@ router.post(
       userId: req.user!.id,
       username: req.user!.username,
       userRole: req.user!.role,
-      actionType: 'SALESMAN_PASSWORD_RESET',
-      description: `Reset password for salesman @${existing.username}`,
+      actionType: 'STAFF_PASSWORD_RESET',
+      description: `Reset password for staff @${existing.username}`,
       entityType: 'USER',
       entityId: id,
       ipAddress: req.ip,
     });
 
-    res.json({ message: 'Salesman password reset successfully' });
+    res.json({ message: 'Staff password reset successfully' });
   })
 );
 
 router.get(
-  '/salesmen/:id/performance',
+  '/staff/:id/activity',
   asyncHandler(async (req, res) => {
     const id = Number(req.params.id);
-    if (!Number.isInteger(id)) throw new AppError(400, 'Invalid salesman ID');
+    if (!Number.isInteger(id)) throw new AppError(400, 'Invalid staff ID');
 
-    const salesman = await queryOne<Record<string, unknown>>(
-      `SELECT u.id, u.name, u.username, u.email, u.phone, u.is_active, u.last_login_at, u.created_at
+    const staffMember = await queryOne<Record<string, unknown>>(
+      `SELECT u.id, u.name, u.username, u.email, u.phone, u.is_active, u.last_login_at, u.created_at,
+              COALESCE((SELECT COUNT(*) FROM stock_movements sm WHERE sm.user_id = u.id), 0) AS stock_updates_count,
+              COALESCE((SELECT COUNT(*) FROM daily_counts dc WHERE dc.counted_by = u.id AND dc.status = 'SUBMITTED'), 0) AS daily_counts_done
        FROM users u JOIN roles r ON r.id = u.role_id
-       WHERE u.id = ? AND r.name = 'SALESMAN'`,
+       WHERE u.id = ? AND r.name = 'STAFF'`,
       [id]
     );
-    if (!salesman) throw new AppError(404, 'Salesman account not found');
+    if (!staffMember) throw new AppError(404, 'Staff account not found');
 
-    const [dailySales, recentSales, stockUpdates, activities] = await Promise.all([
+    const [recentMovements, recentCounts] = await Promise.all([
       query(
-        `SELECT DATE(created_at) AS date,
-                COUNT(*) AS transactions,
-                COALESCE(SUM(total_amount), 0) AS revenue
-         FROM sales
-         WHERE salesman_id = ? AND created_at >= DATE_SUB(CURDATE(), INTERVAL 14 DAY)
-         GROUP BY DATE(created_at)
-         ORDER BY date ASC`,
-        [id]
-      ),
-      query(
-        `SELECT id, invoice_number, customer_name, total_amount, payment_method, status, created_at
-         FROM sales
-         WHERE salesman_id = ?
-         ORDER BY created_at DESC
-         LIMIT 20`,
-        [id]
-      ),
-      query(
-        `SELECT sm.*, p.name AS product_name, p.product_code
+        `SELECT sm.*, p.name AS product_name, p.unit
          FROM stock_movements sm
          JOIN products p ON p.id = sm.product_id
          WHERE sm.user_id = ?
-         ORDER BY sm.created_at DESC
+         ORDER BY sm.created_at DESC, sm.id DESC
+         LIMIT 25`,
+        [id]
+      ),
+      query(
+        `SELECT id, DATE_FORMAT(count_date, '%Y-%m-%d') AS count_date, status, submitted_at
+         FROM daily_counts
+         WHERE counted_by = ?
+         ORDER BY count_date DESC
          LIMIT 20`,
         [id]
       ),
-      query(`SELECT * FROM activity_logs WHERE user_id = ? ORDER BY created_at DESC LIMIT 30`, [id]),
     ]);
 
     res.json({
-      salesman: { ...salesman, is_active: Boolean(salesman.is_active) },
-      dailySales,
-      recentSales,
-      stockUpdates,
-      activities,
+      staff: { ...staffMember, is_active: Boolean(staffMember.is_active) },
+      recentMovements,
+      recentCounts,
     });
   })
 );

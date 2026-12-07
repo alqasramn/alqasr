@@ -20,7 +20,7 @@ export function NotificationsPage() {
   const [annOpen, setAnnOpen] = useState(false);
   const [title, setTitle] = useState('');
   const [message, setMessage] = useState('');
-  const [targetRole, setTargetRole] = useState<'ALL' | 'SALESMAN'>('ALL');
+  const [targetRole, setTargetRole] = useState<'ALL' | 'ADMIN' | 'STAFF'>('ALL');
   const [severity, setSeverity] = useState<'INFO' | 'WARNING'>('INFO');
 
   const load = useCallback(async () => {
@@ -92,7 +92,7 @@ export function NotificationsPage() {
         <div>
           <h2 className="text-xl font-bold text-[#172554]">Notifications &amp; Stock Alerts</h2>
           <p className="text-xs sm:text-sm text-slate-500">
-            Automated low-stock warnings, stock movement alerts, and shop owner announcements.
+            Low-stock &amp; out-of-stock alerts, daily count reminders, stock updates, and announcements.
           </p>
         </div>
 
@@ -137,7 +137,7 @@ export function NotificationsPage() {
         <EmptyState
           icon={Bell}
           title="No notifications"
-          description="You're all caught up! Stock alerts and announcements will appear here."
+          description="You're all caught up! Stock alerts and daily count reminders will appear here."
         />
       ) : (
         <div className="space-y-2.5">
@@ -196,11 +196,12 @@ export function NotificationsPage() {
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Audience</label>
                 <select
                   value={targetRole}
-                  onChange={(e) => setTargetRole(e.target.value as 'ALL' | 'SALESMAN')}
+                  onChange={(e) => setTargetRole(e.target.value as 'ALL' | 'ADMIN' | 'STAFF')}
                   className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white"
                 >
                   <option value="ALL">Everyone</option>
-                  <option value="SALESMAN">Salesmen Only</option>
+                  <option value="STAFF">Staff Only</option>
+                  <option value="ADMIN">Admin Only</option>
                 </select>
               </div>
               <div>

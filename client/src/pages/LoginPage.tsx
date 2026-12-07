@@ -54,26 +54,26 @@ export function LoginPage() {
           </div>
           <div>
             <h1 className="text-xl font-extrabold tracking-wide">AL QASR</h1>
-            <p className="text-xs text-blue-200 uppercase tracking-widest">Stationery Shop Management</p>
+            <p className="text-xs text-blue-200 uppercase tracking-widest">Stationery Stock System</p>
           </div>
         </div>
 
         <div className="my-8 lg:my-0 space-y-4">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-blue-100 text-xs font-medium">
             <ShieldCheck className="w-4 h-4 text-emerald-400" />
-            <span>Role-Based Internal Retail Portal</span>
+            <span>Role-Based Stock Control Portal</span>
           </div>
           <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold leading-tight">
-            Inventory, POS Billing &amp; Profit Control in One Place
+            Track Every Stock Change &amp; Know Exactly What to Buy
           </h2>
           <p className="text-sm sm:text-base text-blue-100/80 max-w-md leading-relaxed">
-            Built for AL QASR stationery operations — real-time stock tracking, fast counter invoicing,
-            stock movement audits, and financial reporting.
+            Built for AL QASR stationery inventory — instant Stock In / Out / Adjust updates, daily
+            physical stock counts, low-stock alerts, and supplier-ready Needed Lists.
           </p>
         </div>
 
         <p className="text-xs text-blue-200/70">
-          Authorized AL QASR personnel only. All sessions and stock actions are logged.
+          Authorized AL QASR personnel only. All stock changes and daily counts are logged.
         </p>
       </div>
 
@@ -150,7 +150,7 @@ export function LoginPage() {
           </form>
 
           <p className="mt-6 text-xs text-slate-500 text-center">
-            Need a salesman account? Contact the AL QASR Shop Owner (Admin).
+            Need a staff account? Contact the AL QASR Shop Owner (Admin).
           </p>
         </div>
       </div>

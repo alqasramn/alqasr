@@ -3,74 +3,53 @@ import { useNavigate } from 'react-router-dom';
 import {
   Activity,
   AlertTriangle,
+  ArrowDownCircle,
   ArrowDownRight,
+  ArrowUpCircle,
   ArrowUpRight,
   Boxes,
-  DollarSign,
+  ClipboardCheck,
   Package,
   PackageX,
-  Receipt,
-  TrendingUp,
-  Users,
+  ShoppingCart,
+  SlidersHorizontal,
   Wallet,
 } from 'lucide-react';
-import {
-  Area,
-  AreaChart,
-  Bar,
-  BarChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
 import toast from 'react-hot-toast';
 import { StatCard } from '../components/StatCard';
 import { StatusBadge } from '../components/StatusBadge';
 import { useAuth } from '../context/AuthContext';
 import { api, getApiErrorMessage } from '../lib/api';
 import { formatCurrency, formatDateTime } from '../lib/format';
+import { NeededItem } from '../types';
 
-interface DashboardData {
+interface AdminDashboardData {
   summary: {
     totalProducts: number;
     totalStockUnits: number;
-    todaySalesAmount: number;
-    todayTransactions: number;
-    todayGrossProfit: number;
     lowStockCount: number;
     outOfStockCount: number;
-    inventoryPurchaseValue: number;
-    inventorySellingValue: number;
-    estimatedInventoryGrossProfit: number;
-    activeSalesmen: number;
+    totalStockValue: number;
+    todayInUnits: number;
+    todayInCount: number;
+    todayOutUnits: number;
+    todayOutCount: number;
+    todayAdjustUnits: number;
+    todayAdjustCount: number;
+    neededItemsCount: number;
+    neededEstimatedCost: number;
+    todayCountStatus: 'DONE' | 'PENDING';
+    todayCountDetail?: {
+      status: string;
+      counted_by_name: string;
+      submitted_at?: string | null;
+    } | null;
   };
-  charts: {
-    daily: Array<{ label: string; revenue: number; transactions: number }>;
-    weekly: Array<{ label: string; revenue: number; transactions: number }>;
-    monthly: Array<{ label: string; revenue: number; transactions: number }>;
-    bestSelling: Array<{
-      product_id: number;
-      product_name: string;
-      product_code: string;
-      units_sold: number;
-      total_revenue: number;
-    }>;
-  };
-  lowStockOverview: Array<{
-    id: number;
-    name: string;
-    product_code: string;
-    stock_quantity: number;
-    min_stock_alert: number;
-    unit: string;
-    category_name: string;
-  }>;
+  neededPreview: NeededItem[];
   recentStockMovements: Array<{
     id: number;
     product_name: string;
-    product_code: string;
+    unit: string;
     quantity_changed: number;
     new_quantity: number;
     movement_type: string;
@@ -94,9 +73,8 @@ export function AdminDashboardPage() {
   const navigate = useNavigate();
   const curr = shopSettings?.currency_symbol || '₹';
 
-  const [data, setData] = useState<DashboardData | null>(null);
+  const [data, setData] = useState<AdminDashboardData | null>(null);
   const [loading, setLoading] = useState(true);
-  const [chartPeriod, setChartPeriod] = useState<'daily' | 'weekly' | 'monthly'>('daily');
 
   useEffect(() => {
     let active = true;
@@ -105,7 +83,7 @@ export function AdminDashboardPage() {
         const res = await api.get('/dashboard/admin');
         if (active) setData(res.data);
       } catch (err) {
-        toast.error(getApiErrorMessage(err, 'Failed to load dashboard metrics'));
+        toast.error(getApiErrorMessage(err, 'Failed to load dashboard'));
       } finally {
         if (active) setLoading(false);
       }
@@ -118,16 +96,10 @@ export function AdminDashboardPage() {
 
   if (loading) {
     return (
-      <div className="space-y-6 animate-pulse">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-          {Array.from({ length: 10 }).map((_, idx) => (
-            <div key={idx} className="h-28 bg-white rounded-xl border border-slate-200" />
-          ))}
-        </div>
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 h-80 bg-white rounded-xl border border-slate-200" />
-          <div className="h-80 bg-white rounded-xl border border-slate-200" />
-        </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 animate-pulse">
+        {Array.from({ length: 8 }).map((_, idx) => (
+          <div key={idx} className="h-28 bg-white rounded-xl border border-slate-200" />
+        ))}
       </div>
     );
   }
@@ -135,36 +107,19 @@ export function AdminDashboardPage() {
   if (!data) {
     return (
       <div className="bg-white rounded-xl border border-red-200 p-6 text-center text-red-600">
-        Unable to load dashboard data. Please refresh the page.
+        Unable to load dashboard data.
       </div>
     );
   }
 
-  const { summary, charts } = data;
-  const activeChartData = charts[chartPeriod] || [];
+  const { summary } = data;
 
   return (
     <div className="space-y-6">
-      {/* KPI Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3 sm:gap-4">
+      {/* Primary KPI Grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <StatCard
-          title="Today's Sales"
-          value={formatCurrency(summary.todaySalesAmount, curr)}
-          subtitle={`${summary.todayTransactions} bill(s) today`}
-          icon={DollarSign}
-          tone="blue"
-          onClick={() => navigate('/reports')}
-        />
-        <StatCard
-          title="Today's Transactions"
-          value={summary.todayTransactions}
-          subtitle={`Today gross profit: ${formatCurrency(summary.todayGrossProfit, curr)}`}
-          icon={Receipt}
-          tone="green"
-          onClick={() => navigate('/pos')}
-        />
-        <StatCard
-          title="Registered Products"
+          title="Active Products"
           value={summary.totalProducts}
           subtitle={`${summary.totalStockUnits.toLocaleString()} total stock units`}
           icon={Package}
@@ -172,194 +127,146 @@ export function AdminDashboardPage() {
           onClick={() => navigate('/products')}
         />
         <StatCard
-          title="Low-Stock Alerts"
+          title="Total Stock Units"
+          value={summary.totalStockUnits.toLocaleString()}
+          subtitle={`Stock value: ${formatCurrency(summary.totalStockValue, curr)}`}
+          icon={Boxes}
+          tone="blue"
+          onClick={() => navigate('/stock-update')}
+        />
+        <StatCard
+          title="Total Stock Value"
+          value={formatCurrency(summary.totalStockValue, curr)}
+          subtitle="Current stock × selling price"
+          icon={Wallet}
+          tone="green"
+          onClick={() => navigate('/reports')}
+        />
+        <StatCard
+          title="Today's Daily Count"
+          value={summary.todayCountStatus === 'DONE' ? 'Done' : 'Pending'}
+          subtitle={
+            summary.todayCountDetail
+              ? `${summary.todayCountDetail.status} by ${summary.todayCountDetail.counted_by_name}`
+              : 'Not started yet today'
+          }
+          icon={ClipboardCheck}
+          tone={summary.todayCountStatus === 'DONE' ? 'green' : 'amber'}
+          onClick={() => navigate('/daily-count')}
+        />
+        <StatCard
+          title="Low-Stock Items"
           value={summary.lowStockCount}
-          subtitle="Items at or below alert level"
+          subtitle="At or below minimum level"
           icon={AlertTriangle}
           tone="amber"
-          onClick={() => navigate('/inventory?filter=low')}
+          onClick={() => navigate('/products?filter=low')}
         />
         <StatCard
           title="Out-of-Stock Items"
           value={summary.outOfStockCount}
-          subtitle="Immediate restock required"
+          subtitle="Zero units remaining"
           icon={PackageX}
           tone="red"
-          onClick={() => navigate('/inventory?filter=out')}
+          onClick={() => navigate('/products?filter=out')}
         />
         <StatCard
-          title="Available Stock Units"
-          value={summary.totalStockUnits.toLocaleString()}
-          subtitle="Across active products"
-          icon={Boxes}
-          tone="slate"
-          onClick={() => navigate('/inventory')}
-        />
-        <StatCard
-          title="Inventory Cost Value"
-          value={formatCurrency(summary.inventoryPurchaseValue, curr)}
-          subtitle="At purchase cost"
-          icon={Wallet}
-          tone="slate"
-        />
-        <StatCard
-          title="Inventory Retail Value"
-          value={formatCurrency(summary.inventorySellingValue, curr)}
-          subtitle="At selling price"
-          icon={TrendingUp}
+          title="Needed List Summary"
+          value={`${summary.neededItemsCount} items`}
+          subtitle={`Est. buy cost: ${formatCurrency(summary.neededEstimatedCost, curr)}`}
+          icon={ShoppingCart}
           tone="blue"
+          onClick={() => navigate('/needed-list')}
         />
         <StatCard
-          title="Est. Gross Profit (Stock)"
-          value={formatCurrency(summary.estimatedInventoryGrossProfit, curr)}
-          subtitle="Selling minus purchase value"
-          icon={TrendingUp}
-          tone="green"
-        />
-        <StatCard
-          title="Active Salesmen"
-          value={summary.activeSalesmen}
-          subtitle="Authorized counter accounts"
-          icon={Users}
-          tone="navy"
-          onClick={() => navigate('/salesmen')}
+          title="Today's Stock Updates"
+          value={`+${summary.todayInUnits} / -${summary.todayOutUnits}`}
+          subtitle={`In: ${summary.todayInCount} · Out: ${summary.todayOutCount} · Adj: ${summary.todayAdjustCount}`}
+          icon={SlidersHorizontal}
+          tone="slate"
+          onClick={() => navigate('/stock-movements')}
         />
       </div>
 
-      {/* Charts Row */}
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
-        {/* Sales Trend Chart */}
-        <div className="xl:col-span-2 bg-white rounded-xl border border-slate-200/80 p-4 sm:p-6 shadow-sm">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
-            <div>
-              <h2 className="text-base font-bold text-[#172554]">Sales Revenue Overview</h2>
-              <p className="text-xs text-slate-500">Real-time revenue trend from completed invoices</p>
-            </div>
-            <div className="inline-flex rounded-lg bg-slate-100 p-1 self-start">
-              {(['daily', 'weekly', 'monthly'] as const).map((p) => (
-                <button
-                  key={p}
-                  type="button"
-                  onClick={() => setChartPeriod(p)}
-                  className={`px-3 py-1.5 rounded-md text-xs font-semibold capitalize transition-colors ${
-                    chartPeriod === p
-                      ? 'bg-[#172554] text-white shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  {p}
-                </button>
-              ))}
-            </div>
+      {/* Today's In / Out / Adjust Breakdown Strip */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+        <div className="bg-white rounded-xl border border-emerald-200/80 p-4 flex items-center justify-between shadow-xs">
+          <div>
+            <p className="text-xs font-medium text-slate-500">Today&apos;s Stock In</p>
+            <p className="text-xl font-bold text-[#16A34A] mt-0.5">+{summary.todayInUnits} units</p>
+            <p className="text-xs text-slate-400">{summary.todayInCount} transaction(s)</p>
           </div>
-
-          <div className="h-64 sm:h-72 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={activeChartData} margin={{ top: 8, right: 10, left: 0, bottom: 0 }}>
-                <defs>
-                  <linearGradient id="alQasrRev" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#2563EB" stopOpacity={0.28} />
-                    <stop offset="95%" stopColor="#2563EB" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748B' }} tickLine={false} />
-                <YAxis tick={{ fontSize: 11, fill: '#64748B' }} tickLine={false} axisLine={false} />
-                <Tooltip
-                  formatter={(value: number) => [formatCurrency(value, curr), 'Revenue']}
-                  contentStyle={{ borderRadius: '0.75rem', borderColor: '#CBD5E1', fontSize: '12px' }}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="revenue"
-                  stroke="#2563EB"
-                  strokeWidth={2.5}
-                  fillOpacity={1}
-                  fill="url(#alQasrRev)"
-                />
-              </AreaChart>
-            </ResponsiveContainer>
+          <div className="p-2.5 rounded-lg bg-emerald-50 text-[#16A34A]">
+            <ArrowUpCircle className="w-5 h-5" />
           </div>
         </div>
 
-        {/* Best-Selling Products */}
-        <div className="bg-white rounded-xl border border-slate-200/80 p-4 sm:p-6 shadow-sm flex flex-col">
-          <div className="mb-4">
-            <h2 className="text-base font-bold text-[#172554]">Best-Selling Products</h2>
-            <p className="text-xs text-slate-500">Top stationery items by units sold</p>
+        <div className="bg-white rounded-xl border border-red-200/80 p-4 flex items-center justify-between shadow-xs">
+          <div>
+            <p className="text-xs font-medium text-slate-500">Today&apos;s Stock Out</p>
+            <p className="text-xl font-bold text-[#DC2626] mt-0.5">-{summary.todayOutUnits} units</p>
+            <p className="text-xs text-slate-400">{summary.todayOutCount} transaction(s)</p>
           </div>
+          <div className="p-2.5 rounded-lg bg-red-50 text-[#DC2626]">
+            <ArrowDownCircle className="w-5 h-5" />
+          </div>
+        </div>
 
-          {charts.bestSelling.length === 0 ? (
-            <div className="flex-1 flex items-center justify-center text-sm text-slate-400 text-center py-12">
-              No sales recorded yet. Completed POS sales will rank top products here.
-            </div>
-          ) : (
-            <div className="h-64 sm:h-72 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={charts.bestSelling}
-                  layout="vertical"
-                  margin={{ top: 0, right: 16, left: 0, bottom: 0 }}
-                >
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" horizontal={false} />
-                  <XAxis type="number" tick={{ fontSize: 11, fill: '#64748B' }} />
-                  <YAxis
-                    dataKey="product_name"
-                    type="category"
-                    width={110}
-                    tick={{ fontSize: 11, fill: '#334155' }}
-                    tickFormatter={(v: string) => (v.length > 15 ? `${v.slice(0, 15)}…` : v)}
-                  />
-                  <Tooltip
-                    formatter={(value: number) => [`${value} units`, 'Sold']}
-                    contentStyle={{ borderRadius: '0.75rem', borderColor: '#CBD5E1', fontSize: '12px' }}
-                  />
-                  <Bar dataKey="units_sold" fill="#172554" radius={[0, 6, 6, 0]} barSize={18} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          )}
+        <div className="bg-white rounded-xl border border-amber-200/80 p-4 flex items-center justify-between shadow-xs">
+          <div>
+            <p className="text-xs font-medium text-slate-500">Today&apos;s Adjustments</p>
+            <p className="text-xl font-bold text-amber-600 mt-0.5">{summary.todayAdjustUnits} units</p>
+            <p className="text-xs text-slate-400">{summary.todayAdjustCount} adjustment(s)</p>
+          </div>
+          <div className="p-2.5 rounded-lg bg-amber-50 text-[#F59E0B]">
+            <SlidersHorizontal className="w-5 h-5" />
+          </div>
         </div>
       </div>
 
-      {/* Bottom Operational Row */}
+      {/* Operational Lists */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        {/* Low Stock Overview */}
+        {/* Needed List Preview */}
         <div className="bg-white rounded-xl border border-slate-200/80 p-4 sm:p-5 shadow-sm">
           <div className="flex items-center justify-between mb-4">
             <div>
-              <h2 className="text-base font-bold text-[#172554]">Low &amp; Out-of-Stock</h2>
-              <p className="text-xs text-slate-500">Products needing replenishment</p>
+              <h2 className="text-base font-bold text-[#172554]">Urgent Needed List</h2>
+              <p className="text-xs text-slate-500">What to buy &amp; how much</p>
             </div>
             <button
               type="button"
-              onClick={() => navigate('/inventory')}
+              onClick={() => navigate('/needed-list')}
               className="text-xs font-semibold text-[#2563EB] hover:underline"
             >
-              Manage Stock
+              Full List
             </button>
           </div>
 
-          {data.lowStockOverview.length === 0 ? (
+          {data.neededPreview.length === 0 ? (
             <p className="text-sm text-emerald-700 bg-emerald-50 rounded-lg p-3">
               All active products are above minimum stock levels.
             </p>
           ) : (
             <div className="space-y-2.5">
-              {data.lowStockOverview.map((item) => (
+              {data.neededPreview.map((item) => (
                 <div
                   key={item.id}
                   className="flex items-center justify-between gap-2 p-2.5 rounded-lg border border-slate-100 bg-slate-50/60"
                 >
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-slate-900 truncate">{item.name}</p>
-                    <p className="text-xs text-slate-500 truncate">
-                      {item.product_code} · Min: {item.min_stock_alert}
+                    <p className="text-xs text-slate-500">
+                      Stock: {item.stock_quantity} / Req: {item.required_stock} {item.unit}
                     </p>
                   </div>
-                  <StatusBadge variant={item.stock_quantity === 0 ? 'danger' : 'warning'}>
-                    {item.stock_quantity} {item.unit}
-                  </StatusBadge>
+                  <div className="text-right shrink-0">
+                    <StatusBadge variant={item.stock_quantity === 0 ? 'danger' : 'warning'}>
+                      Buy {item.quantity_to_buy} {item.unit}
+                    </StatusBadge>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      {formatCurrency(item.estimated_cost, curr)}
+                    </p>
+                  </div>
                 </div>
               ))}
             </div>
@@ -371,7 +278,7 @@ export function AdminDashboardPage() {
           <div className="flex items-center justify-between mb-4">
             <div>
               <h2 className="text-base font-bold text-[#172554]">Recent Stock Movements</h2>
-              <p className="text-xs text-slate-500">Latest inventory changes</p>
+              <p className="text-xs text-slate-500">Latest In, Out &amp; Adjustments</p>
             </div>
             <button
               type="button"
@@ -399,7 +306,11 @@ export function AdminDashboardPage() {
                           isUp ? 'bg-emerald-50 text-[#16A34A]' : 'bg-red-50 text-[#DC2626]'
                         }`}
                       >
-                        {isUp ? <ArrowUpRight className="w-3.5 h-3.5" /> : <ArrowDownRight className="w-3.5 h-3.5" />}
+                        {isUp ? (
+                          <ArrowUpRight className="w-3.5 h-3.5" />
+                        ) : (
+                          <ArrowDownRight className="w-3.5 h-3.5" />
+                        )}
                       </div>
                       <div className="min-w-0">
                         <p className="text-xs font-semibold text-slate-900 truncate">{mv.product_name}</p>
@@ -409,12 +320,10 @@ export function AdminDashboardPage() {
                       </div>
                     </div>
                     <div className="text-right shrink-0">
-                      <span
-                        className={`text-xs font-bold ${isUp ? 'text-[#16A34A]' : 'text-[#DC2626]'}`}
-                      >
+                      <span className={`text-xs font-bold ${isUp ? 'text-[#16A34A]' : 'text-[#DC2626]'}`}>
                         {isUp ? `+${mv.quantity_changed}` : mv.quantity_changed}
                       </span>
-                      <p className="text-[10px] text-slate-400">Bal: {mv.new_quantity}</p>
+                      <p className="text-[10px] text-slate-400">Now: {mv.new_quantity}</p>
                     </div>
                   </div>
                 );
@@ -439,16 +348,20 @@ export function AdminDashboardPage() {
             </button>
           </div>
 
-          <div className="space-y-3">
-            {data.recentActivities.map((act) => (
-              <div key={act.id} className="border-l-2 border-[#2563EB]/30 pl-3 py-0.5">
-                <p className="text-xs font-medium text-slate-800 leading-snug">{act.description}</p>
-                <p className="text-[11px] text-slate-400 mt-0.5">
-                  @{act.username || 'system'} ({act.user_role || 'SYSTEM'}) · {formatDateTime(act.created_at)}
-                </p>
-              </div>
-            ))}
-          </div>
+          {data.recentActivities.length === 0 ? (
+            <p className="text-sm text-slate-500">No activity logs recorded yet.</p>
+          ) : (
+            <div className="space-y-3">
+              {data.recentActivities.map((act) => (
+                <div key={act.id} className="border-l-2 border-[#2563EB]/30 pl-3 py-0.5">
+                  <p className="text-xs font-medium text-slate-800 leading-snug">{act.description}</p>
+                  <p className="text-[11px] text-slate-400 mt-0.5">
+                    @{act.username || 'system'} ({act.user_role || 'SYSTEM'}) · {formatDateTime(act.created_at)}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </div>

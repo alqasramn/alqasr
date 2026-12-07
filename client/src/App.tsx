@@ -5,19 +5,18 @@ import { Layout } from './components/Layout';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ActivityLogsPage } from './pages/ActivityLogsPage';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
-import { CategoriesPage } from './pages/CategoriesPage';
-import { InventoryPage } from './pages/InventoryPage';
+import { DailyCountPage } from './pages/DailyCountPage';
 import { LoginPage } from './pages/LoginPage';
+import { NeededListPage } from './pages/NeededListPage';
 import { NotificationsPage } from './pages/NotificationsPage';
-import { PosBillingPage } from './pages/PosBillingPage';
 import { ProductsPage } from './pages/ProductsPage';
 import { ProfilePage } from './pages/ProfilePage';
-import { PurchasesPage } from './pages/PurchasesPage';
 import { ReportsPage } from './pages/ReportsPage';
-import { SalesmanDashboardPage } from './pages/SalesmanDashboardPage';
-import { SalesmenPage } from './pages/SalesmenPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { StaffDashboardPage } from './pages/StaffDashboardPage';
+import { StaffPage } from './pages/StaffPage';
 import { StockMovementsPage } from './pages/StockMovementsPage';
+import { StockUpdatePage } from './pages/StockUpdatePage';
 
 function LoadingScreen() {
   return (
@@ -47,7 +46,7 @@ function AdminOnlyRoute({ children }: { children: React.ReactNode }) {
 
 function DashboardRouter() {
   const { user } = useAuth();
-  return user?.role === 'ADMIN' ? <AdminDashboardPage /> : <SalesmanDashboardPage />;
+  return user?.role === 'ADMIN' ? <AdminDashboardPage /> : <StaffDashboardPage />;
 }
 
 function PublicOnlyRoute({ children }: { children: React.ReactNode }) {
@@ -88,35 +87,19 @@ export function App() {
           >
             <Route index element={<DashboardRouter />} />
             <Route path="products" element={<ProductsPage />} />
-            <Route path="inventory" element={<InventoryPage />} />
+            <Route path="stock-update" element={<StockUpdatePage />} />
+            <Route path="daily-count" element={<DailyCountPage />} />
+            <Route path="needed-list" element={<NeededListPage />} />
             <Route path="stock-movements" element={<StockMovementsPage />} />
-            <Route path="pos" element={<PosBillingPage defaultTab="pos" />} />
-            <Route path="my-sales" element={<PosBillingPage defaultTab="history" />} />
             <Route path="notifications" element={<NotificationsPage />} />
             <Route path="profile" element={<ProfilePage />} />
 
             {/* Admin-only routes */}
             <Route
-              path="categories"
+              path="staff"
               element={
                 <AdminOnlyRoute>
-                  <CategoriesPage />
-                </AdminOnlyRoute>
-              }
-            />
-            <Route
-              path="purchases"
-              element={
-                <AdminOnlyRoute>
-                  <PurchasesPage />
-                </AdminOnlyRoute>
-              }
-            />
-            <Route
-              path="salesmen"
-              element={
-                <AdminOnlyRoute>
-                  <SalesmenPage />
+                  <StaffPage />
                 </AdminOnlyRoute>
               }
             />

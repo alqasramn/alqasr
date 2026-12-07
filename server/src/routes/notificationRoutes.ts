@@ -4,6 +4,7 @@ import { execute, query, queryOne } from '../db/pool.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { validateBody } from '../middleware/validate.js';
 import { logActivity } from '../services/auditService.js';
+import { checkAndCreateDailyCountReminder } from '../services/dailyCountReminderService.js';
 import { AppError, asyncHandler } from '../utils/errors.js';
 
 const router = Router();
@@ -12,13 +13,15 @@ const announcementSchema = z.object({
   title: z.string().trim().min(2, 'Title is required').max(200),
   message: z.string().trim().min(2, 'Message is required').max(2000),
   severity: z.enum(['INFO', 'WARNING', 'CRITICAL', 'SUCCESS']).default('INFO'),
-  targetRole: z.enum(['ALL', 'ADMIN', 'SALESMAN']).default('ALL'),
+  targetRole: z.enum(['ALL', 'ADMIN', 'STAFF']).default('ALL'),
 });
 
 router.get(
   '/',
   requireAuth,
   asyncHandler(async (req, res) => {
+    await checkAndCreateDailyCountReminder();
+
     const role = req.user!.role;
     const userId = req.user!.id;
     const onlyUnread = req.query.unread === 'true';
