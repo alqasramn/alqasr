@@ -6,6 +6,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { SyncProvider } from './context/SyncContext';
 import { ActivityLogsPage } from './pages/ActivityLogsPage';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
+import { DeveloperPortalPage } from './pages/DeveloperPortalPage';
 import { LoginPage } from './pages/LoginPage';
 import { NeededListPage } from './pages/NeededListPage';
 import { NotificationsPage } from './pages/NotificationsPage';
@@ -77,6 +78,7 @@ export function App() {
               </PublicOnlyRoute>
             }
           />
+          <Route path="/developer" element={<DeveloperPortalPage />} />
 
           <Route
             path="/"

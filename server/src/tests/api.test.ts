@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../app.js';
 import { execute, pool, queryOne } from '../db/pool.js';
 import { seedDatabase } from '../db/seed.js';
+import { resetDeveloperSchemaCache } from '../services/developerSchema.js';
 
 const app = createApp();
 
@@ -14,10 +15,13 @@ let secondProductId = 0;
 
 beforeAll(async () => {
   process.env.SEED_SAMPLE_DATA = 'true';
+  resetDeveloperSchemaCache();
   await execute('SET FOREIGN_KEY_CHECKS = 0');
   const tables = [
+    'push_subscriptions',
     'notification_reads',
     'notifications',
+    'notification_attachments',
     'activity_logs',
     'daily_count_items',
     'daily_counts',
@@ -398,5 +402,99 @@ describe('AL QASR Stock Updation System Integration Tests', () => {
       .set('Authorization', `Bearer ${adminToken}`);
     expect(softDelStaff.status).toBe(200);
     expect(softDelStaff.body.deactivated).toBe(true);
+  });
+
+  it('7. Developer notifications, PDF/image user manual uploads, role isolation & push subscriptions', async () => {
+    const devSecret = process.env.DEVELOPER_SECRET || 'test-developer-secret-al-qasr';
+
+    // Invalid developer secret rejected
+    const badVerify = await request(app)
+      .post('/api/developer/verify')
+      .set('x-developer-secret', 'wrong-secret');
+    expect(badVerify.status).toBe(401);
+
+    const okVerify = await request(app)
+      .post('/api/developer/verify')
+      .set('x-developer-secret', devSecret);
+    expect(okVerify.status).toBe(200);
+    expect(okVerify.body.ok).toBe(true);
+
+    // Upload a PDF User Manual targeted to ALL
+    const pdfRes = await request(app)
+      .post('/api/developer/notifications')
+      .set('x-developer-secret', devSecret)
+      .field('title', 'AL QASR Quick Start Guide')
+      .field('message', 'Read the attached PDF manual for stock update steps.')
+      .field('targetRole', 'ALL')
+      .field('severity', 'INFO')
+      .field('isManual', 'true')
+      .attach('file', Buffer.from('%PDF-1.4\n%AL-QASR TEST\n'), {
+        filename: 'manual.pdf',
+        contentType: 'application/pdf',
+      });
+    expect(pdfRes.status).toBe(201);
+    const manualNotifId = pdfRes.body.notification.id;
+    const manualAttId = pdfRes.body.notification.attachment_id;
+    expect(manualAttId).toBeGreaterThan(0);
+
+    // Staff sees the manual and can download PDF bytes
+    const [staffManuals, staffAttDownload] = await Promise.all([
+      request(app).get('/api/notifications/manuals').set('Authorization', `Bearer ${staff2Token}`),
+      request(app)
+        .get(`/api/notifications/attachments/${manualAttId}`)
+        .set('Authorization', `Bearer ${staff2Token}`),
+    ]);
+    expect(staffManuals.status).toBe(200);
+    expect(staffManuals.body.manuals.some((m: { attachment_id: number }) => m.attachment_id === manualAttId)).toBe(true);
+    expect(staffAttDownload.status).toBe(200);
+    expect(staffAttDownload.headers['content-type']).toContain('application/pdf');
+
+    // Admin-only image update cannot be accessed by staff
+    const adminOnlyRes = await request(app)
+      .post('/api/developer/notifications')
+      .set('x-developer-secret', devSecret)
+      .field('title', 'Admin Only Screenshot')
+      .field('message', 'Admin setup guide image')
+      .field('targetRole', 'ADMIN')
+      .field('severity', 'SUCCESS')
+      .field('isManual', 'false')
+      .attach('file', Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), {
+        filename: 'guide.png',
+        contentType: 'image/png',
+      });
+    expect(adminOnlyRes.status).toBe(201);
+    const adminAttId = adminOnlyRes.body.notification.attachment_id;
+
+    const staffBlockedAtt = await request(app)
+      .get(`/api/notifications/attachments/${adminAttId}`)
+      .set('Authorization', `Bearer ${staff2Token}`);
+    expect(staffBlockedAtt.status).toBe(403);
+
+    const adminAllowedAtt = await request(app)
+      .get(`/api/notifications/attachments/${adminAttId}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+    expect(adminAllowedAtt.status).toBe(200);
+
+    // Web Push subscription endpoints work
+    const subRes = await request(app)
+      .post('/api/notifications/push-subscribe')
+      .set('Authorization', `Bearer ${staff2Token}`)
+      .send({
+        endpoint: 'https://fcm.googleapis.com/fcm/send/sample-endpoint-123',
+        keys: { p256dh: 'BTestKey1234567890', auth: 'Auth123456' },
+      });
+    expect(subRes.status).toBe(200);
+
+    const unsubRes = await request(app)
+      .post('/api/notifications/push-unsubscribe')
+      .set('Authorization', `Bearer ${staff2Token}`)
+      .send({ endpoint: 'https://fcm.googleapis.com/fcm/send/sample-endpoint-123' });
+    expect(unsubRes.status).toBe(200);
+
+    // Developer delete removes notification & attachment
+    const delDev = await request(app)
+      .delete(`/api/developer/notifications/${manualNotifId}`)
+      .set('x-developer-secret', devSecret);
+    expect(delDev.status).toBe(200);
   });
 });

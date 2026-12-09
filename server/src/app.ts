@@ -9,6 +9,7 @@ import { query } from './db/pool.js';
 import activityRoutes from './routes/activityRoutes.js';
 import authRoutes from './routes/authRoutes.js';
 import dashboardRoutes from './routes/dashboardRoutes.js';
+import developerRoutes from './routes/developerRoutes.js';
 import neededListRoutes from './routes/neededListRoutes.js';
 import notificationRoutes from './routes/notificationRoutes.js';
 import productRoutes from './routes/productRoutes.js';
@@ -93,6 +94,7 @@ export function createApp() {
   app.use('/api/dashboard', dashboardRoutes);
   app.use('/api/reports', reportRoutes);
   app.use('/api/notifications', notificationRoutes);
+  app.use('/api/developer', developerRoutes);
   app.use('/api/activity', activityRoutes);
   app.use('/api/settings', settingsRoutes);
   app.use('/api/sync', syncRoutes);

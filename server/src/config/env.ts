@@ -44,6 +44,13 @@ export const env = {
   jwtSecret,
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '12h',
   corsOrigin: process.env.CORS_ORIGIN || 'http://localhost:5173',
+  developerSecret:
+    process.env.DEVELOPER_SECRET || (isTest ? 'test-developer-secret-al-qasr' : ''),
+  vapid: {
+    publicKey: process.env.VAPID_PUBLIC_KEY || '',
+    privateKey: process.env.VAPID_PRIVATE_KEY || '',
+    subject: process.env.VAPID_SUBJECT || 'mailto:developer@alqasr.local',
+  },
   uploadDir: process.env.VERCEL
     ? path.join(os.tmpdir(), 'al-qasr-uploads')
     : path.resolve(__dirname, '../../', process.env.UPLOAD_DIR || 'uploads'),

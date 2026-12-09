@@ -13,6 +13,15 @@
       ]
     },
     {
+      "source": "/sw-push.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
+    },
+    {
       "source": "/workbox-(.*)\\.js",
       "headers": [
         {
@@ -33,7 +42,7 @@
   ],
   "rewrites": [
     {
-      "source": "/((?!manifest\\.webmanifest|sw\\.js|workbox-.*\\.js|registerSW\\.js|pwa-.*\\.png|apple-touch-icon\\.png|favicon\\.ico).*)",
+      "source": "/((?!manifest\\.webmanifest|sw\\.js|sw-push\\.js|workbox-.*\\.js|registerSW\\.js|pwa-.*\\.png|apple-touch-icon\\.png|favicon\\.ico).*)",
       "destination": "/index.html"
     }
   ]

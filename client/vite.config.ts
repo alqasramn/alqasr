@@ -51,7 +51,7 @@ export default defineConfig(({ mode }) => {
       react(),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: ['apple-touch-icon.png'],
+        includeAssets: ['apple-touch-icon.png', 'sw-push.js'],
         manifest: {
           name: 'AL QASR Stock',
           short_name: 'AL QASR',
@@ -85,12 +85,14 @@ export default defineConfig(({ mode }) => {
         },
         workbox: {
           cleanupOutdatedCaches: true,
+          importScripts: ['/sw-push.js'],
           navigateFallback: '/index.html',
           navigateFallbackDenylist: [
             /^\/api(?:\/|$)/,
             /^\/uploads(?:\/|$)/,
             /^\/manifest\.webmanifest$/,
             /^\/sw\.js$/,
+            /^\/sw-push\.js$/,
             /^\/registerSW\.js$/,
             /^\/workbox-.*\.js$/,
           ],

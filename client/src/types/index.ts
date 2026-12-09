@@ -100,7 +100,24 @@ export interface NotificationItem {
   target_role: 'ALL' | 'ADMIN' | 'STAFF';
   is_resolved: boolean;
   is_read: boolean;
+  attachment_id?: number | null;
+  is_manual?: boolean;
+  attachment_name?: string | null;
+  attachment_mime?: string | null;
+  attachment_size?: number | null;
   created_at: string;
+}
+
+export interface UserManualItem {
+  notification_id: number;
+  title: string;
+  message: string;
+  target_role: 'ALL' | 'ADMIN' | 'STAFF';
+  created_at: string;
+  attachment_id: number;
+  file_name: string;
+  mime_type: string;
+  file_size: number;
 }
 
 export interface ActivityLog {
