@@ -1,6 +1,10 @@
-import webpush from 'web-push';
+import { createRequire } from 'module';
+import type WebPushType from 'web-push';
 import { env } from '../config/env.js';
 import { execute, query } from '../db/pool.js';
+
+const require = createRequire(import.meta.url);
+const webpush = require('web-push') as typeof WebPushType;
 
 let vapidInitialized = false;
 
