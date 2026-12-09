@@ -1,24 +1,26 @@
-import { createRequire } from 'module';
 import type WebPushType from 'web-push';
 import { env } from '../config/env.js';
 import { execute, query } from '../db/pool.js';
 
-const require = createRequire(import.meta.url);
-const webpush = require('web-push') as typeof WebPushType;
-
 let vapidInitialized = false;
+let webpushInstance: typeof WebPushType | null = null;
 
 export function isWebPushConfigured(): boolean {
   return Boolean(env.vapid.publicKey && env.vapid.privateKey);
 }
 
-function ensureVapidConfigured(): boolean {
-  if (!isWebPushConfigured()) return false;
+async function getWebPush(): Promise<typeof WebPushType | null> {
+  if (!isWebPushConfigured()) return null;
+  if (!webpushInstance) {
+    const mod = await import('web-push');
+    webpushInstance = ((mod as unknown as { default?: typeof WebPushType }).default ??
+      mod) as unknown as typeof WebPushType;
+  }
   if (!vapidInitialized) {
-    webpush.setVapidDetails(env.vapid.subject, env.vapid.publicKey, env.vapid.privateKey);
+    webpushInstance.setVapidDetails(env.vapid.subject, env.vapid.publicKey, env.vapid.privateKey);
     vapidInitialized = true;
   }
-  return true;
+  return webpushInstance;
 }
 
 export async function sendPushToAudience(params: {
@@ -27,7 +29,8 @@ export async function sendPushToAudience(params: {
   body: string;
   url?: string;
 }): Promise<{ sent: number; failed: number }> {
-  if (!ensureVapidConfigured()) {
+  const webpush = await getWebPush();
+  if (!webpush) {
     return { sent: 0, failed: 0 };
   }
 
